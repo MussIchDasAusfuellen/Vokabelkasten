@@ -46,7 +46,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);outline:none}
 .panel>h2{margin-bottom:12px}
 .muted{color:var(--mute)}.small{font-size:14px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.actions .btn{flex:1 1 140px}
+.actions .btn{flex:1 1 140px;white-space:normal;text-align:center;line-height:1.2;padding:8px 14px}
 #toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -177,7 +177,7 @@ background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradien
 
 <script>
 {
-const VERSION='1.2 · 06.12.2026';
+const VERSION='1.3 · 06.12.2026';
 const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const app=document.getElementById('app');
@@ -211,7 +211,7 @@ function save0(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringi
 if(syncVerbs())save0();
 let sess=null, imp=null, aiOK=false, sampleNS=null, deferredInstall=null, remoteRef=null, writing=false, pending=false, rTimer=0, listFilter='';
 
-function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}queueRemote()}
+function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}queueRemote();ghDirty()}
 function queueRemote(){if(!remoteRef)return;clearTimeout(rTimer);rTimer=setTimeout(pushRemote,1500)}
 async function pushRemote(){if(!remoteRef)return;if(writing){pending=true;return}writing=true;
  try{await remoteRef.set({json:JSON.stringify(S),updatedAt:S.updatedAt})}catch(e){const c=e&&e.code;if(['invalid_argument','revoked','not_granted','capability_disabled','capability_removed','quota_exceeded'].includes(c))remoteRef=null}
@@ -470,6 +470,44 @@ function packDialog(){const m=modal(`<h2>Neue Vokabeln</h2><p class="muted small
   save();packOffer=packOffer.filter(p=>(S.packs[p.id]||0)<(+p.version||1));m.remove();render();
   toast(fail?`${n} Einträge hinzugefügt, ${fail} Liste(n) nicht geladen – bitte mit Internet erneut versuchen`:`${n} neue Einträge hinzugefügt`)})}
 
+/* ---------- Online-Sicherung (privates GitHub-Repository) ---------- */
+const GHK='vokabelkasten-sync',GHF='lernstand.json';
+let GH=(()=>{try{return JSON.parse(localStorage.getItem(GHK))||{}}catch(e){return{}}})(),ghBusy=false,ghTimer=0;
+function ghSave(){try{localStorage.setItem(GHK,JSON.stringify(GH))}catch(e){}}
+const ghOn=()=>!inFrame&&!!(GH.repo&&GH.token);
+const ghUrl=p=>'https://api.github.com/repos/'+GH.repo+(p?'/contents/'+p:'');
+const ghFetch=(url,opt={})=>fetch(url,Object.assign({},opt,{cache:'no-store',headers:Object.assign({'Authorization':'Bearer '+GH.token,'Accept':'application/vnd.github+json'},opt.body?{'Content-Type':'application/json'}:{})}));
+const b64e=t=>{const b=new TextEncoder().encode(t);let r='';for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(r)};
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(String(t).replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const fmtT=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr';
+async function ghGet(){const r=await ghFetch(ghUrl(GHF));if(r.status===404){GH.sha=undefined;return null}if(!r.ok)throw r.status;const j=await r.json();GH.sha=j.sha;return JSON.parse(b64d(j.content))}
+function applyRemote(r){S=migrate(r);syncVerbs();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render()}
+function ghErr(c){return c===401?'Der Schlüssel ist ungültig oder abgelaufen.':c===403||c===404?'Kein Zugriff auf das Repository – Schlüssel-Berechtigung prüfen.':typeof c==='number'?'GitHub meldet Fehler '+c+'.':'Keine Verbindung zu GitHub.'}
+function ghDirty(){if(!ghOn())return;GH.dirty=true;ghSave();clearTimeout(ghTimer);ghTimer=setTimeout(ghPush,4000)}
+async function ghPush(){if(!ghOn()||!GH.dirty||ghBusy||!navigator.onLine)return;ghBusy=true;clearTimeout(ghTimer);
+ try{for(let n=0;n<3;n++){const body={message:'Lernstand '+fmtT(Date.now()),content:b64e(JSON.stringify(S))};if(GH.sha)body.sha=GH.sha;
+   const r=await ghFetch(ghUrl(GHF),{method:'PUT',body:JSON.stringify(body)});
+   if(r.ok){const j=await r.json();GH.sha=j.content&&j.content.sha;GH.dirty=false;GH.last=Date.now();GH.err='';break}
+   if(r.status===409||r.status===422){const remote=await ghGet();if(remote&&valid(remote)&&(remote.updatedAt||0)>(S.updatedAt||0)&&!sess){applyRemote(remote);GH.dirty=false;GH.err='';break}continue}
+   GH.err=ghErr(r.status);break}
+ }catch(e){GH.err=ghErr(e)}
+ ghBusy=false;ghSave();updGh()}
+async function ghPull(){if(!ghOn()||!navigator.onLine)return;
+ try{const r=await ghGet();GH.err='';
+  if(r&&valid(r)&&(r.updatedAt||0)>(S.updatedAt||0)&&!sess){applyRemote(r);GH.dirty=false;toast('Lernstand von GitHub geladen')}
+  else if(!r||(r.updatedAt||0)<(S.updatedAt||0))GH.dirty=true}
+ catch(e){GH.err=ghErr(e)}
+ ghSave();if(GH.dirty)ghPush();else updGh()}
+function ghText(){return GH.err?GH.err:GH.dirty?'Noch nicht gesichert – passiert automatisch, sobald Internet da ist.':GH.last?'Zuletzt gesichert: '+fmtT(GH.last):'Verbunden.'}
+function updGh(t,err){const e=document.getElementById('ghSt');if(!e)return;if(t===undefined){if(!ghOn())return;t=ghText();err=!!GH.err}e.textContent=t;e.className='status'+(err?' err':'')}
+function ghPanel(){if(inFrame)return'';
+ return`<div class="panel"><h2>Online-Sicherung</h2>${ghOn()?`<p>Der Lernstand wird nach jeder Übung in <b>${esc(GH.repo)}</b> gesichert.</p><p class="status" id="ghSt"></p>
+  <div class="actions"><button class="btn" data-act="ghNow">Jetzt sichern</button><button class="btn ghost" data-act="ghOff">Trennen</button></div>`
+ :`<p class="muted small">Sichert den Lernstand automatisch in einem privaten GitHub-Repository. Auf einem neuen Handy lässt er sich so wiederherstellen.</p>
+  <label class="lbl" for="ghRepo">Repository</label><input id="ghRepo" placeholder="benutzername/vokabelkasten-daten" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label class="lbl" for="ghTok">Zugangsschlüssel</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="actions"><button class="btn primary" data-act="ghConnect">Verbinden</button></div><p class="status" id="ghSt"></p>`}</div>`}
+
 /* ---------- Settings ---------- */
 function settingsView(){const st=S.settings;const standalone=matchMedia('(display-mode: standalone)').matches;
  app.innerHTML=`<header class="band"><div class="wrap"><h1>Einstellungen</h1><p>Abfrage anpassen und Lernstand sichern.</p></div></header>
@@ -480,8 +518,9 @@ function settingsView(){const st=S.settings;const standalone=matchMedia('(displa
    <label class="switch"><span>„to“ bei englischen Verben freiwillig<br><span class="muted small">„remember“ und „to remember“ zählen beide.</span></span><input type="checkbox" data-set="toOpt" ${st.toOpt?'checked':''}></label>
   </div>
   <div class="panel"><h2>So funktioniert der Kasten</h2><p class="muted">Neue Wörter starten vorne. Richtig beantwortet wandert eine Karte ein Fach weiter und kommt seltener dran: Fach 2 nach 1 Tag, Fach 3 nach 3 Tagen, Fach 4 nach 7 Tagen, Fach 5 nach 3 Wochen. Ein falsches Wort fällt zurück in Fach 1 und wird in derselben Runde noch einmal gefragt.</p></div>
+  ${ghPanel()}
   <div class="panel"><h2>Datensicherung</h2>
-   <p class="muted small">${inFrame?'Dein Lernstand wird in deinem Claude-Konto gespeichert, sobald du angemeldet bist, und zusätzlich in diesem Browser.':'Dein Lernstand ist nur auf diesem Gerät gespeichert. Sichere ihn ab und zu.'}</p>
+   <p class="muted small">${inFrame?'Dein Lernstand wird in deinem Claude-Konto gespeichert, sobald du angemeldet bist, und zusätzlich in diesem Browser.':(ghOn()?'Zusätzlich zur Online-Sicherung kannst du den Lernstand hier von Hand sichern.':'Dein Lernstand ist nur auf diesem Gerät gespeichert. Richte die Online-Sicherung ein oder sichere ihn ab und zu von Hand.')}</p>
    <div class="actions"><button class="btn" data-act="exportCopy">Sicherung kopieren</button>${inFrame?'':'<button class="btn" data-act="exportFile">Als Datei speichern</button>'}</div>
    <label class="lbl" for="bk">Sicherung einspielen</label><textarea id="bk" placeholder="Kopierte Sicherung hier einfügen" style="min-height:90px"></textarea>
    <div class="actions"><label class="btn ghost" style="position:relative">Datei wählen<input type="file" id="bkFile" accept=".json,application/json,text/plain" style="position:absolute;inset:0;opacity:0"></label><button class="btn primary" data-act="importBk">Einspielen</button></div>
@@ -489,7 +528,7 @@ function settingsView(){const st=S.settings;const standalone=matchMedia('(displa
   ${(!inFrame&&!standalone)?`<div class="panel"><h2>Als App installieren</h2><p class="muted small">In Chrome: Menü ⋮ → „Zum Startbildschirm hinzufügen“. Danach startet der Vokabelkasten wie eine App, auch ohne Internet.</p>${deferredInstall?'<div class="actions"><button class="btn primary" data-act="install">Jetzt installieren</button></div>':''}</div>`:''}
   <div class="panel"><h2>Listen</h2><div class="actions" style="margin-top:0">${inFrame?'':'<button class="btn" data-act="checkPacks">Nach neuen Listen suchen</button>'}<button class="btn ghost" data-act="restoreVerbs">Verbliste neu hinzufügen</button><button class="btn ghost" data-act="delSamples">Beispiel-Listen löschen</button></div></div>
   <p class="muted small" style="text-align:center">Vokabelkasten · Version ${VERSION}</p>
- </section>`}
+ </section>`;updGh()}
 
 /* ---------- Events ---------- */
 const act={
@@ -516,6 +555,18 @@ const act={
   if(await ask('Sicherung einspielen?','Der aktuelle Lernstand wird durch die Sicherung ersetzt.','Einspielen',true)){S=migrate(r);syncVerbs();save();toast('Sicherung eingespielt');location.hash='start'}},
  packs:packDialog,
  checkPacks:async()=>{packChecked=0;await checkPacks(true);toast(packOffer.length?packOffer.length+' neue Liste(n) gefunden':'Keine neuen Listen');if(packOffer.length)location.hash='start'},
+ ghConnect:async()=>{const repo=document.getElementById('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\.git$|\/$/g,'');const tok=document.getElementById('ghTok').value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){updGh('Bitte Repository (benutzername/name) und Schlüssel eintragen.',true);return}
+  const old=GH;GH={repo,token:tok};updGh('Verbinde mit GitHub …');
+  try{const r=await ghFetch(ghUrl());if(!r.ok)throw r.status;const info=await r.json();
+   if(info.private===false&&!(await ask('Repository ist öffentlich','Der Lernstand wäre für alle sichtbar. Besser ein privates Repository verwenden.','Trotzdem verwenden',true)))throw'abbruch';
+   const remote=await ghGet();
+   if(remote&&valid(remote)&&await ask('Lernstand gefunden',`Auf GitHub liegt ein Lernstand vom ${fmtT(remote.updatedAt||0)}. Auf dieses Handy laden? Bei „Abbrechen“ wird er durch den Stand dieses Handys ersetzt.`,'Laden')){applyRemote(remote);GH.dirty=false;GH.last=Date.now();location.hash='mehr'}
+   else GH.dirty=true;
+   ghSave();if(GH.dirty)await ghPush();settingsView();if(!GH.err)toast('Online-Sicherung eingerichtet')}
+  catch(e){GH=old;ghSave();updGh(e==='abbruch'?'Abgebrochen.':ghErr(e),true)}},
+ ghNow:async()=>{GH.dirty=true;updGh('Sichere …');await ghPush();if(!GH.err)toast('Gesichert')},
+ ghOff:async()=>{if(await ask('Online-Sicherung trennen?','Der Lernstand bleibt auf dem Handy und auf GitHub erhalten, wird aber nicht mehr abgeglichen.','Trennen')){GH={};ghSave();settingsView()}},
  install:async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;render()},
  restoreVerbs:()=>{S.lists.push(verbList());save();toast('Verbliste hinzugefügt');location.hash='start'},
  delSamples:async()=>{const n=S.lists.filter(l=>l.sample).length;if(!n){toast('Keine Beispiel-Listen vorhanden');return}if(await ask('Beispiel-Listen löschen?',n+' Beispiel-Listen werden entfernt.','Löschen',true)){S.lists=S.lists.filter(l=>!l.sample);save();toast('Gelöscht')}}
@@ -538,7 +589,9 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
 render();
 initClaude();
 checkPacks(true);
-window.addEventListener('online',()=>checkPacks(true));
+ghPull();
+window.addEventListener('online',()=>{checkPacks(true);ghPush()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')ghPush()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkPacks()});
 if(!inFrame&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
