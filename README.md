@@ -32,6 +32,12 @@ Listen-Datei, z. B. `listen/en-unit3.json`:
 Für Verben: `["gehen", "go", "went", "gone"]`.
 Mehrere richtige Antworten mit ` / ` trennen.
 
+## Eingebaute Verbliste
+
+Die Liste „Unregelmäßige Verben“ steht in `index.html` (`VERBS`). Wird sie geändert,
+`VERBS_V` um 1 erhöhen – die App gleicht die Liste dann beim nächsten Start ab und
+behält den Lernstand der Verben, die drin bleiben.
+
 ## App aktualisieren
 
 Neue `index.html` hochladen. Bei Änderungen an `sw.js` den Namen in `CACHE` erhöhen.
