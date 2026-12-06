@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a46d1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Vokabelkasten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: freundlich, klar, für Sechstklässler – ein Werkzeug, kein Spielzeug
+   IDEA: der Karteikasten mit fünf Fächern (Leitner) und die linierte Karteikarte
+   PICTURE: Startseite = Kasten mit Kartenstapeln je Fach; Üben = große Karteikarte
+   COLOUR and TYPE: Kobaltblau als Feld, weiße Karten, rote Kartenlinie; Atkinson Hyperlegible
+   LAYOUT: eine App-Spalte bis 760px, Navigation unten, auf dem Handy daumenfreundlich */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0f7,#11131b);--panel:light-dark(#fff,#1b1e2a);--ink:light-dark(#151830,#eef0fa);--mute:light-dark(#596079,#a4aac4);
+--line:light-dark(#dfe3ee,#2d3245);--rule:light-dark(#dbe6f7,#263048);--blue:light-dark(#2a46d1,#8a9dff);--field:light-dark(#2a46d1,#1c2a80);
+--red:light-dark(#d62f3a,#ff6f76);--green:light-dark(#14804a,#52d690);--amber:light-dark(#a35f00,#ffb84d);--soft:light-dark(#e8ecfb,#232a45);
+--f0:#c9d2f5;--f1:#ff7a7a;--f2:#ffad5c;--f3:#ffd84d;--f4:#b5e65a;--f5:#4fd27f;--r:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+body[data-view=ueben]{padding-bottom:24px}
+h1,h2,h3{line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,6vw,40px)}h2{font-size:21px}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:12px;border:2px solid transparent;background:var(--soft);color:var(--blue);font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.primary{background:var(--blue);color:light-dark(#fff,#0e1430)}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.big{min-height:56px;font-size:19px;width:100%}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--f3);outline-offset:2px}
+input,select,textarea{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font-size:17px}
+textarea{min-height:160px;resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);outline:none}
+.panel{background:var(--panel);border-radius:var(--r);padding:20px;margin:16px 0;box-shadow:0 1px 0 var(--line)}
+.panel>h2{margin-bottom:12px}
+.muted{color:var(--mute)}.small{font-size:14px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.actions .btn{flex:1 1 140px}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--field);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 26px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;opacity:.9;margin-bottom:14px}
+.brand svg{width:26px;height:26px}
+.hero h1{margin-bottom:6px}
+.hero .sub{opacity:.85;margin:0 0 18px}
+.kasten{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:18px;padding:14px 10px 10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.fach{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:150px;position:relative}
+.fach+.fach::before{content:"";position:absolute;left:-4px;top:16px;bottom:30px;width:2px;background:rgba(255,255,255,.18)}
+.fach b{font-size:18px;line-height:1;margin-bottom:6px}
+.stack{width:72%;max-width:62px;border-radius:6px 6px 3px 3px;background:repeating-linear-gradient(to bottom,var(--c) 0 5px,rgba(0,0,0,.18) 5px 6px);box-shadow:0 3px 0 rgba(0,0,0,.25);transition:height .6s}
+.fach span{font-size:13px;margin-top:8px;opacity:.85;white-space:nowrap}
+.cta{margin-top:18px;background:#fff;color:#1c2a80;border:0}
+.cta:hover{background:#f2f4ff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:700;cursor:pointer}
+.chip em{font-style:normal;background:#fff;color:#1c2a80;border-radius:999px;padding:1px 8px;margin-left:6px;font-size:14px}
+.row-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 10px;flex-wrap:wrap}
+.grp{font-size:14px;font-weight:700;color:var(--mute);margin:18px 0 8px}
+.lst{display:flex;align-items:center;gap:14px;background:var(--panel);border-radius:var(--r);padding:16px;margin-bottom:10px;text-decoration:none;color:inherit;box-shadow:0 1px 0 var(--line)}
+.lst:hover{outline:2px solid var(--soft)}
+.lst .ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--soft);color:var(--blue)}
+.lst .tx{flex:1}
+.lst h3{font-size:18px;margin-bottom:6px}
+.meter{height:8px;border-radius:9px;background:var(--line);overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+.lst .due{flex:none;text-align:right;font-size:14px;color:var(--mute)}
+.lst .due b{display:block;font-size:20px;color:var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--blue);margin-left:6px;vertical-align:2px}
+.streak{display:flex;gap:16px;flex-wrap:wrap;margin:22px 0}
+.streak div{flex:1 1 140px;background:var(--panel);border-radius:var(--r);padding:14px 16px}
+.streak b{display:block;font-size:28px;line-height:1.1}
+.empty{text-align:center;padding:30px 20px}
+.pack{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:2px solid var(--blue);margin-top:20px}
+.pk{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.pk input{width:24px;height:24px;min-height:0;flex:none;margin-top:2px;accent-color:var(--blue)}
+</style>
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs a{flex:1;max-width:200px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 9px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:700}
+nav.tabs a svg{width:26px;height:26px}
+nav.tabs a[aria-current=page]{color:var(--blue)}
+body[data-view=ueben] nav.tabs{display:none}
+.band{background:var(--field);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+.band p{margin:6px 0 0;opacity:.85}
+.back{color:#fff;text-decoration:none;font-weight:700;opacity:.85;display:inline-block;margin-bottom:10px;min-height:32px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px;margin:8px 0}
+.seg button{flex:1;min-height:42px;border:0;border-radius:9px;background:transparent;font-weight:700;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.lbl{display:block;font-weight:700;font-size:15px;margin:14px 0 6px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:8px;border:3px dashed var(--line);border-radius:var(--r);padding:26px 16px;text-align:center;cursor:pointer}
+.drop:hover{border-color:var(--blue)}
+.drop svg{width:54px;height:54px;color:var(--blue)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.status{margin:12px 0 0;font-weight:700;color:var(--blue);min-height:1.5em}
+.status.err{color:var(--red)}
+.rows{width:100%;border-collapse:collapse}
+.rows th{text-align:left;font-size:13px;color:var(--mute);padding:4px 4px 6px}
+.rows td{padding:3px}
+.rows input{min-height:42px;padding:6px 10px;font-size:16px}
+.rows .x{width:42px;min-height:42px;border:0;background:transparent;color:var(--red);font-size:22px;cursor:pointer;border-radius:10px}
+.scroll{overflow-x:auto}
+.words{width:100%;border-collapse:collapse;font-size:16px}
+.words td{padding:11px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.words td:first-child{font-weight:700}
+.words .fb{white-space:nowrap;text-align:right}
+.badge{display:inline-block;min-width:30px;text-align:center;border-radius:8px;padding:2px 6px;font-size:13px;font-weight:700;color:#1b1d2b}
+.edit{border:0;background:transparent;color:var(--blue);font-weight:700;cursor:pointer;min-height:36px;padding:0 6px}
+@media(max-width:600px){.words tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--line)}.words td{border:0;padding:2px 4px}.words td.tr{grid-column:1}.words td.fb{grid-row:1/3;grid-column:2;align-self:center}}
+</style>
+<style>
+.ptop{display:flex;align-items:center;gap:12px;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:6px}
+.icon{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:var(--panel);font-size:20px;cursor:pointer;color:var(--ink)}
+.pbar{flex:1;height:12px;border-radius:9px;background:var(--line);overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--blue);border-radius:9px;transition:width .4s}
+.pcount{font-weight:700;font-size:15px;color:var(--mute);white-space:nowrap}
+.card{position:relative;background:var(--panel);border-radius:18px;padding:18px 22px 30px;margin:14px 0 16px;box-shadow:0 10px 30px -18px rgba(20,30,90,.5),0 1px 0 var(--line);
+background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradient(to bottom,transparent 0 33px,var(--rule) 33px 35px);background-size:100% 2px,100% 72px;background-position:0 56px,0 100%;background-repeat:no-repeat,no-repeat;min-height:220px;transition:transform .25s}
+.card-meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);font-weight:700;height:28px}
+.card-meta span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-lbl{margin:26px 0 2px;font-size:14px;color:var(--mute)}
+.card-word{font-size:clamp(30px,8vw,46px);font-weight:700;line-height:1.15;margin:0;overflow-wrap:anywhere}
+.again{margin:10px 0 0;color:var(--amber);font-weight:700}
+.card.ok{animation:pop .35s}.card.bad{animation:shake .35s}
+@keyframes pop{50%{transform:scale(1.02)}}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fld{display:block;margin-bottom:10px}
+.fld>span{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+.fld .in{display:flex;align-items:center;gap:8px}
+.fld .pre{font-weight:700;color:var(--mute)}
+.fld input{min-height:56px;font-size:21px}
+.fld input.ok{border-color:var(--green);background:light-dark(#eaf8f0,#13301f)}
+.fld input.bad{border-color:var(--red);background:light-dark(#fdeced,#3a1519)}
+.fld input.near{border-color:var(--amber)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.keys button{min-width:44px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);font-size:19px;cursor:pointer}
+.fb-box{border-radius:14px;padding:14px 16px;margin-top:6px;font-size:18px}
+.fb-box.right{background:light-dark(#e2f6ea,#123322);color:var(--green)}
+.fb-box.near{background:light-dark(#fff1dc,#3a2a10);color:var(--amber)}
+.fb-box.wrong{background:light-dark(#fde6e8,#3a1519);color:var(--red)}
+.fb-box b{color:var(--ink)}
+.fb-box .sol{display:block;font-size:22px;color:var(--ink);margin-top:4px;font-weight:700}
+.sum-ring{width:150px;height:150px;margin:6px auto 12px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0)}
+.sum-ring div{width:112px;height:112px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:30px;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(10,12,30,.55);display:flex;align-items:flex-end;justify-content:center;z-index:40;padding:12px}
+.sheet{background:var(--panel);color:var(--ink);border-radius:20px;padding:22px;width:100%;max-width:520px;max-height:90vh;overflow:auto;margin-bottom:env(safe-area-inset-bottom)}
+.sheet h2{margin-bottom:10px}
+@media(min-width:700px){.modal{align-items:center}}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.switch:last-child{border-bottom:0}
+.switch input{width:52px;height:30px;min-height:0;accent-color:var(--blue);flex:none}
+.switch select{width:auto;min-width:96px}
+</style>
+
+<div id="app"></div>
+
+<nav class="tabs" aria-label="Hauptmenü">
+  <a href="#start" data-tab="start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M7 7V4h10v3M8 12h8"/></svg>Lernen</a>
+  <a href="#neu" data-tab="neu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Neue Wörter</a>
+  <a href="#mehr" data-tab="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Einstellungen</a>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const VERSION='1.1 · 06.12.2026';
+const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const dayKey=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const LANG={en:'Englisch',fr:'Französisch'};
+const FCOL=['var(--f0)','var(--f1)','var(--f2)','var(--f3)','var(--f4)','var(--f5)'];
+
+const VERBS=[["sein","be","was/were","been"],["werden","become","became","become"],["beginnen","begin","began","begun"],["beißen","bite","bit","bitten"],["brechen, kaputt machen","break","broke","broken"],["bringen","bring","brought","brought"],["bauen","build","built","built"],["kaufen","buy","bought","bought"],["fangen","catch","caught","caught"],["(aus)wählen","choose","chose","chosen"],["kommen","come","came","come"],["kosten","cost","cost","cost"],["schneiden","cut","cut","cut"],["tun","do","did","done"],["zeichnen","draw","drew","drawn"],["trinken","drink","drank","drunk"],["(Auto) fahren","drive","drove","driven"],["essen","eat","ate","eaten"],["fallen","fall","fell","fallen"],["fühlen","feel","felt","felt"],["kämpfen","fight","fought","fought"],["finden","find","found","found"],["fliegen","fly","flew","flown"],["vergessen","forget","forgot","forgotten"],["bekommen","get","got","got"],["geben","give","gave","given"],["gehen","go","went","gone"],["wachsen","grow","grew","grown"],["haben","have","had","had"],["hören","hear","heard","heard"],["(sich) verstecken","hide","hid","hidden"],["schlagen","hit","hit","hit"],["halten","hold","held","held"],["wehtun, verletzen","hurt","hurt","hurt"],["behalten","keep","kept","kept"],["wissen, kennen","know","knew","known"],["lernen","learn","learnt/learned","learnt/learned"],["verlassen, abfahren","leave","left","left"],["(ver)leihen","lend","lent","lent"],["lassen","let","let","let"],["verlieren","lose","lost","lost"],["machen, herstellen","make","made","made"],["bedeuten, meinen","mean","meant","meant"],["(jemanden) treffen","meet","met","met"],["bezahlen","pay","paid","paid"],["legen, stellen","put","put","put"],["lesen","read","read","read"],["reiten, (Rad) fahren","ride","rode","ridden"],["klingeln","ring","rang","rung"],["rennen","run","ran","run"],["sagen","say","said","said"],["sehen","see","saw","seen"],["verkaufen","sell","sold","sold"],["schicken","send","sent","sent"],["zeigen","show","showed","shown"],["schließen","shut","shut","shut"],["singen","sing","sang","sung"],["sitzen","sit","sat","sat"],["schlafen","sleep","slept","slept"],["sprechen","speak","spoke","spoken"],["ausgeben, verbringen","spend","spent","spent"],["stehen","stand","stood","stood"],["stehlen","steal","stole","stolen"],["schwimmen","swim","swam","swum"],["nehmen","take","took","taken"],["unterrichten","teach","taught","taught"],["erzählen","tell","told","told"],["denken","think","thought","thought"],["werfen","throw","threw","thrown"],["verstehen","understand","understood","understood"],["aufwachen","wake up","woke up","woken up"],["tragen (Kleidung)","wear","wore","worn"],["gewinnen","win","won","won"],["schreiben","write","wrote","written"]];
+const SAMPLE_EN=[["die Schule","school"],["der Freund, die Freundin","friend"],["das Frühstück","breakfast"],["heute","today"],["schnell","fast / quick"],["sich erinnern","(to) remember"],["das Wetter","weather"],["glücklich","happy"]];
+const SAMPLE_FR=[["die Schule","l'école"],["der Freund","l'ami"],["die Freundin","l'amie"],["das Frühstück","le petit-déjeuner"],["heute","aujourd'hui"],["das Buch","le livre"],["sprechen","parler"],["die Katze","le chat"]];
+
+const mkItem=(q,a)=>({id:uid(),q,a,box:0,due:0,ok:0,bad:0,last:0});
+const verbList=()=>({id:uid(),name:'Unregelmäßige Verben',lang:'en',kind:'verbs',created:Date.now(),items:VERBS.map(v=>mkItem(v[0],v.slice(1)))});
+function defaults(){return{v:1,updatedAt:0,packs:{},settings:{size:15,strict:false,toOpt:true},stats:{days:{}},lists:[verbList(),
+ {id:uid(),name:'Beispiel Englisch',sample:true,lang:'en',kind:'vocab',created:Date.now(),items:SAMPLE_EN.map(v=>mkItem(v[0],v[1]))},
+ {id:uid(),name:'Beispiel Französisch',sample:true,lang:'fr',kind:'vocab',created:Date.now(),items:SAMPLE_FR.map(v=>mkItem(v[0],v[1]))}]}}
+function migrate(s){const d=defaults();s.settings=Object.assign(d.settings,s.settings||{});s.packs=s.packs||{};s.stats=s.stats||{days:{}};s.stats.days=s.stats.days||{};s.lists=(s.lists||[]).filter(l=>l&&Array.isArray(l.items));return s}
+const valid=r=>r&&typeof r==='object'&&Array.isArray(r.lists);
+
+let S=(()=>{try{const t=localStorage.getItem(LS);if(t){const r=JSON.parse(t);if(valid(r))return migrate(r)}}catch(e){}return defaults()})();
+let sess=null, imp=null, aiOK=false, sampleNS=null, deferredInstall=null, remoteRef=null, writing=false, pending=false, rTimer=0, listFilter='';
+
+function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}queueRemote()}
+function queueRemote(){if(!remoteRef)return;clearTimeout(rTimer);rTimer=setTimeout(pushRemote,1500)}
+async function pushRemote(){if(!remoteRef)return;if(writing){pending=true;return}writing=true;
+ try{await remoteRef.set({json:JSON.stringify(S),updatedAt:S.updatedAt})}catch(e){const c=e&&e.code;if(['invalid_argument','revoked','not_granted','capability_disabled','capability_removed','quota_exceeded'].includes(c))remoteRef=null}
+ writing=false;if(pending){pending=false;pushRemote()}}
+async function initClaude(){
+ if(!window.claude||typeof claude.use!=='function')return;
+ try{sampleNS=await claude.use('sample');if(sampleNS){const lim=await sampleNS.limits();aiOK=!!(lim&&lim.images)}}catch(e){aiOK=false}
+ try{const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;const id=await user.id();if(!id)return;
+  const ref=db.doc('data/users/'+id+'/vokabelkasten');
+  const snap=await Promise.race([ref.get(),new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),10000))]);
+  remoteRef=ref;
+  const d=snap.exists?snap.data():null;
+  if(d&&typeof d.json==='string'&&(d.updatedAt||0)>(S.updatedAt||0)&&!sess){const r=JSON.parse(d.json);if(valid(r)){S=migrate(r);try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render();toast('Dein Lernstand wurde geladen')}}
+  else if(!d||(d.updatedAt||0)<(S.updatedAt||0)){if(S.updatedAt)queueRemote()}
+ }catch(e){}
+ if(location.hash==='#neu')render();
+}
+
+let tT=0;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2600)}
+function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';document.body.append(m);return m}
+function ask(title,text,ok,danger){return new Promise(res=>{const m=modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="actions"><button class="btn ghost" data-x="0">Abbrechen</button><button class="btn ${danger?'danger':'primary'}" data-x="1">${esc(ok||'OK')}</button></div>`);
+ m.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b||e.target===m){m.remove();res(!!(b&&b.dataset.x==='1'))}})})}
+function askText(title,val,ok){return new Promise(res=>{const m=modal(`<h2>${esc(title)}</h2><form><input id="mt" value="${esc(val||'')}" autocomplete="off"><div class="actions"><button type="button" class="btn ghost" data-x="0">Abbrechen</button><button class="btn primary">${esc(ok||'Speichern')}</button></div></form>`);
+ const inp=m.querySelector('#mt');setTimeout(()=>inp.focus(),50);
+ m.querySelector('form').addEventListener('submit',e=>{e.preventDefault();m.remove();res(inp.value.trim()||null)});
+ m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-x]')){m.remove();res(null)}})})}
+
+/* ---------- Answer checking ---------- */
+const norm=s=>String(s||'').toLowerCase().replace(/[’`´‘]/g,"'").replace(/\s+/g,' ').replace(/\s*([,;])\s*/g,'$1 ').trim().replace(/[.!?]+$/,'').trim();
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/œ/g,'oe').replace(/æ/g,'ae');
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function variants(exp,lang,toOpt){const out=new Set();const parts=[exp,...exp.split(/\s*[\/;|]\s*/)];
+ for(const p of exp.split(/\s*[\/;|]\s*/)){const cs=p.split(/\s*,\s*/);if(cs.length>1&&cs.every(c=>c.split(' ').length<=3))parts.push(...cs)}
+ for(const p of parts){if(!p)continue;for(const v of [p.replace(/[()]/g,''),p.replace(/\([^)]*\)/g,'')]){const n=norm(v);if(!n)continue;out.add(n);if(lang==='en'&&toOpt&&n.startsWith('to '))out.add(n.slice(3))}}
+ return[...out]}
+function checkOne(input,exp,lang,toOpt){let a=norm(input);if(!a)return'wrong';const tries=[a];if(lang==='en'&&toOpt&&a.startsWith('to '))tries.push(a.slice(3));
+ const vs=variants(String(exp),lang,toOpt);
+ if(tries.some(t=>vs.includes(t)))return'right';
+ if(tries.some(t=>vs.some(v=>fold(v)===fold(t))))return'accent';
+ const best=Math.min(...tries.flatMap(t=>vs.map(v=>lev(fold(t),fold(v)))));const L=Math.max(...vs.map(v=>v.length),1);
+ if(best<=(L>=9?2:L>=4?1:0))return'typo';return'wrong'}
+
+/* ---------- Routing ---------- */
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('liste-'))return['list',h.slice(6)];if(['neu','mehr','ueben'].includes(h))return[h];return['start']}
+function render(){const[v,arg]=route();if(v==='ueben'&&!sess){location.hash='start';return}document.body.dataset.view=v;
+ document.querySelectorAll('nav.tabs a').forEach(a=>{const on=a.dataset.tab===v||(v==='list'&&a.dataset.tab==='start');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ ({start:home,list:listView,neu:importView,mehr:settingsView,ueben:practice})[v](arg)}
+window.addEventListener('hashchange',()=>{const v=route()[0];if(v!=='ueben'&&sess&&!sess.over)sess=null;if(v!=='list')listFilter='';render();window.scrollTo(0,0)});
+
+/* ---------- Home ---------- */
+const groupOf=l=>l.kind==='verbs'?'verbs':l.lang;
+const GROUPS=[['en','Englisch'],['fr','Französisch'],['verbs','Unregelmäßige Verben']];
+function home(){const now=Date.now();const boxes=[0,0,0,0,0,0];const due={en:0,fr:0,verbs:0};let total=0;
+ for(const l of S.lists)for(const it of l.items){boxes[it.box||0]++;if(it.due<=now){due[groupOf(l)]++;total++}}
+ const mx=Math.max(...boxes,1);
+ const h=new Date().getHours();const greet=h<11?'Guten Morgen!':h<18?'Hallo!':'Guten Abend!';
+ const kasten=boxes.map((c,i)=>`<div class="fach"><b>${c}</b><div class="stack" style="--c:${FCOL[i]};height:${c?Math.round(6+84*Math.sqrt(c/mx)):2}px"></div><span>${i?'Fach '+i:'Neu'}</span></div>`).join('');
+ const chips=GROUPS.filter(g=>S.lists.some(l=>groupOf(l)===g[0])).map(g=>`<button class="chip" data-act="practice" data-f="${g[0]}">${g[1]}<em>${due[g[0]]}</em></button>`).join('');
+ const lists=GROUPS.map(g=>{const ls=S.lists.filter(l=>groupOf(l)===g[0]);if(!ls.length)return'';return`<p class="grp">${g[1]}</p>`+ls.map(listCard).join('')}).join('');
+ const days=S.stats.days;const tk=dayKey();const t=days[tk]||{n:0,ok:0};
+ let streak=0;for(let d=new Date(),i=0;i<400;i++){const k=dayKey(d.getTime());if(days[k]&&days[k].n){streak++}else if(i>0)break;d.setDate(d.getDate()-1)}
+ const totalWords=S.lists.reduce((a,l)=>a+l.items.length,0);
+ app.innerHTML=`<header class="hero"><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 32 32"><rect x="3" y="11" width="26" height="17" rx="3" fill="#fff"/><rect x="7" y="4" width="18" height="12" rx="2" fill="#ffd84d"/><path d="M7 9h18" stroke="#d62f3a" stroke-width="1.6"/><rect x="3" y="15" width="26" height="13" rx="3" fill="#c9d2f5"/></svg>Vokabelkasten</div>
+  <p class="sub">${greet}</p>
+  <h1>${total?`${total} ${total===1?'Karte wartet':'Karten warten'} auf dich`:'Für heute ist alles gelernt'}</h1>
+  <p class="sub">${total?`Eine Runde hat bis zu ${S.settings.size} Karten.`:'Du kannst trotzdem die schwierigsten Wörter wiederholen.'}</p>
+  <div class="kasten" aria-label="Karten pro Fach">${kasten}</div>
+  ${totalWords?`<button class="btn big cta" data-act="practice" data-f="all">${total?'Jetzt üben':'Extra-Runde starten'}</button><div class="chips">${chips}</div>`:''}
+ </div></header>
+ <section class="wrap">
+  ${packOffer.length?`<div class="panel pack"><div><b>Neue Vokabeln verfügbar</b><br><span class="muted small">${esc(packOffer.map(p=>p.name).join(', '))}</span></div><button class="btn primary" data-act="packs">Ansehen</button></div>`:''}
+  <div class="row-h"><h2>Meine Listen</h2><a class="btn" href="#neu">+ Neue Liste</a></div>
+  ${lists||`<div class="panel empty"><p>Noch keine Listen. Fotografiere eine Vokabelseite oder tippe Wörter ein.</p><a class="btn primary" href="#neu">Erste Liste anlegen</a></div>`}
+  <div class="streak"><div><b>${streak}</b><span class="muted">${streak===1?'Lerntag':'Lerntage'} in Folge</span></div><div><b>${t.n}</b><span class="muted">Karten heute geübt</span></div><div><b>${boxes[4]+boxes[5]}</b><span class="muted">Wörter sitzen sicher</span></div></div>
+ </section>`}
+function listCard(l){const n=l.items.length,now=Date.now();const due=l.items.filter(i=>i.due<=now).length;const c=[0,0,0,0,0,0];l.items.forEach(i=>c[i.box||0]++);
+ const bar=n?c.map((k,i)=>k?`<i style="width:${k/n*100}%;background:${FCOL[i]}"></i>`:'').join(''):'';
+ const ic=l.kind==='verbs'?'V':l.lang==='fr'?'FR':'EN';
+ return`<a class="lst" href="#liste-${esc(l.id)}"><span class="ic">${ic}</span><span class="tx"><h3>${esc(l.name)}${l.sample?'<span class="tag">Beispiel</span>':''}</h3><span class="meter">${bar}</span><span class="muted small">${n} ${l.kind==='verbs'?'Verben':'Wörter'} · ${c[4]+c[5]} sicher</span></span><span class="due"><b>${due}</b>fällig</span></a>`}
+
+/* ---------- Practice ---------- */
+function startSession(f){const pool=[];for(const l of S.lists){if(f==='all'||f===groupOf(l)||f==='list:'+l.id)for(const it of l.items)pool.push({l,it})}
+ if(!pool.length){toast('Diese Liste ist noch leer');return}
+ const now=Date.now(),size=S.settings.size,err=x=>(x.it.bad+1)/(x.it.ok+x.it.bad+2);
+ const due=pool.filter(x=>x.it.due<=now);let pick,extra=false;
+ if(due.length){const learned=due.filter(x=>x.it.box>0).sort((a,b)=>a.it.box-b.it.box||err(b)-err(a)||a.it.due-b.it.due);
+  const fresh=shuffle(due.filter(x=>!x.it.box));const reserve=Math.min(fresh.length,Math.ceil(size/3));
+  const a=learned.slice(0,size-reserve),b=fresh.slice(0,size-a.length),c=learned.slice(a.length,a.length+size-a.length-b.length);pick=shuffle([...a,...b,...c])}
+ else{extra=true;pick=shuffle(pool.sort((a,b)=>err(b)-err(a)||a.it.box-b.it.box).slice(0,size))}
+ sess={f,extra,queue:pick.map(x=>({l:x.l,it:x.it,tries:0})),i:0,first:{},res:null,right:0,wrong:0,wrongList:[],total:pick.length,over:false};
+ if(location.hash==='#ueben')render();else location.hash='ueben'}
+const fieldsHtml=(c)=>{const lang=c.l.lang;const att=`lang="${lang}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"`;
+ if(c.l.kind==='verbs')return[['Present (Grundform)',''],['Simple Past',''],['Past Perfect','had']].map((f,k)=>`<label class="fld"><span>${f[0]}</span><span class="in">${f[1]?`<span class="pre">${f[1]}</span>`:''}<input name="a${k}" ${att} enterkeyhint="${k<2?'next':'done'}"></span></label>`).join('');
+ return`<label class="fld"><span>Auf ${LANG[lang]}</span><input name="a0" ${att} enterkeyhint="done" placeholder="Antwort eintippen"></label>`};
+const KEYS_FR=['é','è','ê','à','â','ç','ù','û','î','ï','ô','ë','œ'];
+let lastInput=null;
+function practice(){const s=sess;if(s.i>=s.queue.length)return summary();const c=s.queue[s.i];const done=Object.keys(s.first).length;
+ app.innerHTML=`<div class="wrap ptop"><button class="icon" data-act="quit" aria-label="Runde beenden">✕</button><div class="pbar"><i style="width:${Math.round(done/s.total*100)}%"></i></div><span class="pcount">${Math.min(done+1,s.total)} / ${s.total}</span></div>
+ <main class="wrap">
+  <article class="card" id="card"><div class="card-meta"><span>${esc(c.l.name)}${s.extra?' · Extra-Runde':''}</span><span>${c.it.box?'Fach '+c.it.box:'Neu'}</span></div>
+   <p class="card-lbl">Deutsch</p><p class="card-word">${esc(c.it.q)}</p>${c.tries?`<p class="again">Noch einmal – diesmal klappt's!</p>`:''}</article>
+  <form id="ans" autocomplete="off">${fieldsHtml(c)}
+   ${c.l.lang==='fr'?`<div class="keys" aria-label="Sonderzeichen">${KEYS_FR.map(k=>`<button type="button" data-key="${k}">${k}</button>`).join('')}</div>`:''}
+   <div id="fb"></div>
+   <div class="actions" id="acts"><button type="button" class="btn ghost" data-act="dunno">Weiß ich nicht</button><button class="btn primary">Prüfen</button></div>
+  </form></main>`;
+ const first=app.querySelector('#ans input');lastInput=first;setTimeout(()=>first&&first.focus(),30)}
+function grade(){const s=sess,c=s.queue[s.i],f=document.getElementById('ans');const ins=[...f.querySelectorAll('input')];const st=S.settings;
+ let per;if(c.l.kind==='verbs')per=c.it.a.map((exp,k)=>checkOne(k===2?ins[k].value.replace(/^\s*had\s+/i,''):ins[k].value,exp,'en',k===0&&st.toOpt));
+ else per=[checkOne(ins[0].value,c.it.a,c.l.lang,st.toOpt)];
+ const okOne=r=>r==='right'||(r==='accent'&&!st.strict);
+ const ok=per.every(okOne);const r=per.every(x=>x==='right')?'right':ok?'accent':per.some(x=>x==='typo'||x==='accent')&&per.every(x=>x!=='wrong')?'typo':'wrong';
+ s.res={ok,r};
+ ins.forEach((inp,k)=>{inp.readOnly=true;inp.classList.add(okOne(per[k])?(per[k]==='right'?'ok':'near'):'bad')});
+ const sol=c.l.kind==='verbs'?c.it.a.join(' – '):c.it.a;
+ const msg={right:['right','Richtig!',''],accent:['near',ok?'Fast perfekt – achte auf die Akzente:':'Achte auf die Akzente. Richtig ist:',sol],typo:['wrong','Knapp daneben! Richtig ist:',sol],wrong:['wrong','Leider falsch. Richtig ist:',sol]}[r];
+ if(r==='right'&&c.l.kind==='verbs')msg[2]=sol;
+ document.getElementById('fb').innerHTML=`<div class="fb-box ${msg[0]}">${msg[1]}${msg[2]?`<span class="sol">${esc(msg[2])}</span>`:''}</div>`;
+ document.getElementById('acts').innerHTML=(ok?'':`<button type="button" class="btn ghost" data-act="override">Ich hatte recht</button>`)+`<button class="btn primary" id="nextBtn">Weiter</button>`;
+ const card=document.getElementById('card');card.classList.add(ok?'ok':'bad');
+ setTimeout(()=>{const n=document.getElementById('nextBtn');n&&n.focus()},30)}
+function applyRes(ok){const s=sess,c=s.queue[s.i],it=c.it;const first=!(it.id in s.first);
+ if(first){s.first[it.id]=ok;if(ok)s.right++;else{s.wrong++;s.wrongList.push(c)}const k=dayKey();const d=S.stats.days[k]||(S.stats.days[k]={n:0,ok:0});d.n++;if(ok)d.ok++;if(ok)it.ok++;else it.bad++}
+ if(ok){if(first&&!s.extra){it.box=it.box?Math.min(5,it.box+1):2;it.due=today0()+INT[it.box]*DAY}else if(it.box===1){it.due=today0()+DAY*0}}
+ else{it.box=1;it.due=Date.now();if(c.tries<2){c.tries++;s.queue.splice(Math.min(s.i+4,s.queue.length),0,c)}}
+ it.last=Date.now();save()}
+function next(){applyRes(sess.res.ok);sess.res=null;sess.i++;practice()}
+function summary(){const s=sess;s.over=true;const p=s.total?Math.round(s.right/s.total*100):0;
+ app.innerHTML=`<main class="wrap" style="padding-top:calc(24px + env(safe-area-inset-top))"><section class="panel" style="text-align:center">
+  <h1>${p>=90?'Super gemacht!':p>=60?'Gute Runde!':'Dranbleiben lohnt sich!'}</h1>
+  <div class="sum-ring" style="--p:${p}"><div>${p}%</div></div>
+  <p><b>${s.right} von ${s.total}</b> beim ersten Versuch richtig.${s.extra?'':' Richtige Wörter wandern ein Fach weiter, falsche zurück in Fach 1.'}</p>
+  ${s.wrongList.length?`<h2 style="text-align:left;margin-top:20px">Diese Wörter üben wir bald wieder</h2><table class="words" style="text-align:left"><tbody>${s.wrongList.map(c=>`<tr><td>${esc(c.it.q)}</td><td class="tr">${esc(c.l.kind==='verbs'?c.it.a.join(' – '):c.it.a)}</td></tr>`).join('')}</tbody></table>`:''}
+  <div class="actions"><button class="btn ghost" data-act="home">Zur Übersicht</button><button class="btn primary" data-act="again">Noch eine Runde</button></div></section></main>`}
+
+/* ---------- List detail ---------- */
+function listView(id){const l=S.lists.find(x=>x.id===id);if(!l){location.hash='start';return}
+ const c=[0,0,0,0,0,0];l.items.forEach(i=>c[i.box||0]++);const due=l.items.filter(i=>i.due<=Date.now()).length;
+ app.innerHTML=`<header class="band"><div class="wrap"><a class="back" href="#start">‹ Übersicht</a><h1>${esc(l.name)}</h1><p>${l.kind==='verbs'?'Unregelmäßige Verben · Englisch':LANG[l.lang]} · ${l.items.length} Einträge · ${due} fällig · ${c[4]+c[5]} sicher</p></div></header>
+ <section class="wrap"><div class="actions" style="margin-top:16px"><button class="btn primary" data-act="practice" data-f="list:${esc(l.id)}">Diese Liste üben</button><button class="btn" data-act="addTo" data-id="${esc(l.id)}">+ Wörter hinzufügen</button></div>
+  <div class="panel"><input id="flt" placeholder="Suchen …" value="${esc(listFilter)}" aria-label="Wörter durchsuchen"><div id="wl"></div></div>
+  <div class="actions"><button class="btn ghost" data-act="rename" data-id="${esc(l.id)}">Umbenennen</button><button class="btn ghost" data-act="reset" data-id="${esc(l.id)}">Fortschritt zurücksetzen</button><button class="btn ghost" data-act="delList" data-id="${esc(l.id)}" style="color:var(--red)">Liste löschen</button></div>
+ </section>`;
+ drawWords(l)}
+function drawWords(l){const q=norm(listFilter);const its=l.items.filter(i=>!q||norm(i.q).includes(q)||norm([].concat(i.a).join(' ')).includes(q));
+ document.getElementById('wl').innerHTML=its.length?`<table class="words"><tbody>${its.map(i=>`<tr><td>${esc(i.q)}</td><td class="tr">${esc([].concat(i.a).join(' – '))}</td><td class="fb"><span class="badge" style="background:${FCOL[i.box||0]}">${i.box?i.box:'neu'}</span> <button class="edit" data-act="editItem" data-l="${esc(l.id)}" data-i="${esc(i.id)}">Ändern</button></td></tr>`).join('')}</tbody></table>`:`<p class="muted">${l.items.length?'Nichts gefunden.':'Diese Liste ist noch leer.'}</p>`}
+function editItem(l,it){const verbs=l.kind==='verbs';const isNew=!it;it=it||{q:'',a:verbs?['','','']:''};
+ const fl=verbs?[['Present',0],['Simple Past',1],['Past Perfect (had …)',2]]:[[LANG[l.lang],0]];
+ const m=modal(`<h2>${isNew?'Wort hinzufügen':'Eintrag ändern'}</h2><form><label class="lbl">Deutsch</label><input name="q" value="${esc(it.q)}">${fl.map(f=>`<label class="lbl">${f[0]}</label><input name="a${f[1]}" lang="${l.lang}" autocapitalize="off" value="${esc(verbs?it.a[f[1]]:it.a)}">`).join('')}
+ <p class="muted small">Mehrere richtige Antworten mit / trennen, z. B. fast / quick.</p>
+ <div class="actions">${isNew?'':'<button type="button" class="btn ghost" data-x="del" style="color:var(--red)">Löschen</button>'}<button type="button" class="btn ghost" data-x="0">Abbrechen</button><button class="btn primary">Speichern</button></div></form>`);
+ const f=m.querySelector('form');setTimeout(()=>f.q.focus(),50);
+ f.addEventListener('submit',e=>{e.preventDefault();const q=f.q.value.trim();const a=verbs?[0,1,2].map(k=>f['a'+k].value.trim()):f.a0.value.trim();if(!q||(verbs?a.some(x=>!x):!a)){toast('Bitte alle Felder ausfüllen');return}
+  if(isNew)l.items.push(mkItem(q,a));else{it.q=q;it.a=a}save();m.remove();drawWords(l)});
+ m.addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(e.target===m||(b&&b.dataset.x==='0'))m.remove();
+  if(b&&b.dataset.x==='del'){m.remove();if(await ask('Eintrag löschen?',`„${it.q}“ wird aus der Liste entfernt.`,'Löschen',true)){l.items=l.items.filter(x=>x!==it);save();drawWords(l)}}})}
+
+/* ---------- Import ---------- */
+function newImp(target){return{target:target||'new',name:'',lang:'en',kind:'vocab',rows:[],tab:'foto',status:'',err:false,busy:false,text:''}}
+function impList(){return imp.target==='new'?null:S.lists.find(l=>l.id===imp.target)}
+function impKind(){const l=impList();return l?l.kind:imp.kind}
+function impLang(){const l=impList();return l?l.lang:imp.lang}
+function importView(){if(!imp)imp=newImp();if(imp.target!=='new'&&!impList())imp.target='new';const verbs=impKind()==='verbs';const L=impLang();
+ const seg=(key,opts,cur)=>`<div class="seg" role="group">${opts.map(o=>`<button type="button" data-act="impSet" data-k="${key}" data-v="${o[0]}" aria-pressed="${cur===o[0]}">${o[1]}</button>`).join('')}</div>`;
+ const head=verbs?['Deutsch','Present','Simple Past','Past Perfect']:['Deutsch',LANG[L]];
+ app.innerHTML=`<header class="band"><div class="wrap"><h1>Neue Wörter</h1><p>Foto aus dem Buch, Text einfügen oder selbst eintippen – du prüfst alles, bevor es gespeichert wird.</p></div></header>
+ <section class="wrap">
+  <div class="panel"><h2>1. Wohin?</h2>
+   <select id="impTarget" aria-label="Ziel-Liste"><option value="new">Neue Liste anlegen</option>${S.lists.map(l=>`<option value="${esc(l.id)}" ${imp.target===l.id?'selected':''}>Zu „${esc(l.name)}“ hinzufügen</option>`).join('')}</select>
+   ${imp.target==='new'?`<label class="lbl" for="impName">Name der Liste</label><input id="impName" placeholder="z. B. Englisch Unit 3" value="${esc(imp.name)}">
+    <label class="lbl">Sprache</label>${seg('lang',[['en','Englisch'],['fr','Französisch']],imp.lang)}
+    ${imp.lang==='en'?`<label class="lbl">Art der Liste</label>${seg('kind',[['vocab','Vokabeln'],['verbs','Unregelmäßige Verben']],imp.kind)}`:''}`:''}
+  </div>
+  <div class="panel"><h2>2. Woher?</h2>${seg('tab',[['foto','Foto'],['text','Text'],['hand','Von Hand']],imp.tab)}
+   ${imp.tab==='foto'?`<label class="drop"><input type="file" id="impFile" accept="image/*" multiple><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><b>Foto aufnehmen oder Screenshot wählen</b><span class="muted small">Am besten gerade von oben, gut beleuchtet, nur die Vokabelseite. Mehrere Bilder gehen auch.</span></label>
+     <p class="muted small" style="margin:10px 0 0">${aiOK?'Erkennung mit Claude: Beispielsätze und Lautschrift werden automatisch weggelassen.':'Texterkennung auf dem Gerät. Sie braucht Internet und lädt beim ersten Mal etwa 10 MB. Prüfe das Ergebnis genau.'}</p>`:''}
+   ${imp.tab==='text'?`<textarea id="impText" placeholder="${verbs?'gehen = go, went, gone\nsehen = see, saw, seen':L==='fr'?'die Schule = l\'école\nder Freund = l\'ami':'die Schule = school\nder Freund = friend'}">${esc(imp.text)}</textarea>
+     <p class="muted small">Eine Vokabel pro Zeile. Trennen mit =, Tab, Strich oder Semikolon. Tipp: Mit Google Lens Text aus einem Foto kopieren und hier einfügen.</p><div class="actions"><button class="btn primary" data-act="impParse">Text übernehmen</button></div>`:''}
+   ${imp.tab==='hand'?`<p class="muted">Leere Zeilen anlegen und direkt ausfüllen.</p><div class="actions"><button class="btn primary" data-act="impAdd" data-n="5">5 leere Zeilen hinzufügen</button></div>`:''}
+   <p class="status ${imp.err?'err':''}" id="impStatus" role="status">${esc(imp.status)}</p>
+  </div>
+  ${imp.rows.length?`<div class="panel"><h2>3. Prüfen und speichern</h2><p class="muted small">Tippfehler direkt korrigieren. Falsche Zeilen mit × entfernen.</p>
+   <div class="actions" style="margin:0 0 10px"><button class="btn ghost" data-act="impSwap">Spalten tauschen</button><button class="btn ghost" data-act="impAdd" data-n="1">+ Zeile</button></div>
+   <div class="scroll"><table class="rows"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${imp.rows.map((r,i)=>`<tr>${head.map((_,k)=>`<td><input data-r="${i}" data-c="${k}" value="${esc(r[k]||'')}" ${k?`lang="${L}" autocapitalize="off"`:''} aria-label="${head[k]} Zeile ${i+1}"></td>`).join('')}<td><button class="x" data-act="impDel" data-i="${i}" aria-label="Zeile löschen">×</button></td></tr>`).join('')}</tbody></table></div>
+   <div class="actions"><button class="btn primary big" data-act="impSave">Speichern (${imp.rows.length} ${imp.rows.length===1?'Eintrag':'Einträge'})</button></div></div>`:''}
+ </section>`}
+function setStatus(t,err){imp.status=t;imp.err=!!err;const e=document.getElementById('impStatus');if(e){e.textContent=t;e.className='status'+(err?' err':'')}}
+function deScore(s){s=String(s||'');let sc=0;if(/[äöüß]/i.test(s))sc+=3;if(/^(der|die|das|ein|eine|sich|jdn|jdm|etw)\b/i.test(s))sc+=3;if(/\b(und|oder|nicht|etw\.|jdn\.|jdm\.)\b/i.test(s))sc+=2;if(/\b[A-ZÄÖÜ][a-zäöüß]{2,}\b/.test(s)&&!/^(I|The)\b/.test(s))sc+=.5;if(/^[a-zäöüß]+(en|ern|eln)$/.test(s.trim()))sc+=1;
+ if(/^(to|the|a|an)\s/i.test(s))sc-=3;if(/^(le|la|les|un|une|des|du)\s|^l['’]/i.test(s))sc-=3;if(/[éèêçàùâîôœ]/i.test(s))sc-=2;if(/\b(sth|sb)\b/i.test(s))sc-=2;return sc}
+function orient(rows,verbs){if(!rows.length)return rows;if(verbs){return rows.map(r=>{if(r.length>=4&&deScore(r[r.length-1])>deScore(r[0]))return[r[r.length-1],...r.slice(0,3)];return r})}
+ let a=0,b=0;rows.forEach(r=>{a+=deScore(r[0]);b+=deScore(r[1])});return b>a?rows.map(r=>[r[1],r[0]]):rows}
+function parsePairs(text,verbs){const lines=String(text).split(/\r?\n/).map(l=>l.replace(/^\s*[\d•\-*·]+[.)]?\s+/,'').trim()).filter(l=>l&&l.length>1&&!/^(unit|lektion|seite|page|step|station)\b/i.test(l));
+ const rows=[],loose=[];
+ for(const l of lines){let p=null;for(const sep of [/\t+/,/\s+=\s+|=/,/\s+[–—-]\s+/,/\s*;\s*/,/\s{2,}/,/\s+:\s+/]){const s=l.split(sep).map(x=>x.trim()).filter(Boolean);if(s.length>=2){p=s;break}}
+  if(verbs&&p&&p.length===2){const f=p[1].split(/\s*[,/]\s*|\s+/).filter(Boolean);if(f.length===3)p=[p[0],...f];else{const g=p[0].split(/\s*[,/]\s*|\s+/).filter(Boolean);if(g.length===3)p=[p[1],...g]}}
+  if(verbs&&!p){const t=l.split(/\s+/);if(t.length===4)p=t}
+  if(!verbs&&p&&p.length>2)p=[p[0],p.slice(1).join(' ')];
+  if(p)rows.push(verbs?p.slice(0,4):p);else loose.push(l)}
+ if(!verbs&&loose.length>=2&&loose.length>rows.length)for(let i=0;i+1<loose.length;i+=2)rows.push([loose[i],loose[i+1]]);
+ return orient(rows.filter(r=>verbs?r.length>=4:r.length>=2),verbs).map(r=>verbs?r.slice(0,4):[r[0],r[1]])}
+function shrink(file){return new Promise(res=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const k=Math.min(1,2000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>res(b||file),'image/jpeg',.88)};img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url})}
+async function aiExtract(blobs,verbs,lang){const L=LANG[lang];
+ const prompt=verbs?`Auf den Bildern ist eine Seite aus einem Englisch-Schulbuch mit unregelmäßigen Verben. Lies jedes Verb aus und gib NUR JSON zurück: {"items":[{"de":"deutsche Bedeutung","inf":"Grundform ohne to","past":"simple past","pp":"past participle"}]}. Mehrere Formen mit / trennen (z. B. "was/were"). Überschriften, Seitenzahlen und Beispielsätze weglassen.`
+ :`Auf den Bildern ist eine Vokabelseite aus einem ${L}-Schulbuch (6. Klasse). Lies jede Vokabel aus und gib NUR JSON zurück: {"items":[{"de":"deutsches Wort","fremd":"${L}es Wort"}]}. Regeln: Lautschrift, Beispielsätze, Seitenzahlen und Überschriften weglassen. Artikel bei ${lang==='fr'?'französischen Nomen behalten (le, la, l\', les) und bei unregelmäßigem Femininum beide Formen angeben (z. B. "beau / belle")':'englischen Nomen weglassen; Verben ohne "to"'}. Mehrere deutsche Bedeutungen mit Komma trennen, mehrere fremdsprachige Möglichkeiten mit " / ". Reihenfolge wie im Buch.`;
+ let out;
+ if(typeof sampleNS.json==='function'){out=await sampleNS.json(prompt,{images:blobs,modelTier:'default'})}
+ else{const r=await sampleNS(prompt,{images:blobs,modelTier:'default'});const m=String(r.text||'').match(/\{[\s\S]*\}/);out=m?JSON.parse(m[0]):null}
+ const items=(out&&Array.isArray(out.items))?out.items:Array.isArray(out)?out:[];
+ return items.map(o=>verbs?[o.de,o.inf,o.past,o.pp]:[o.de,o.fremd]).filter(r=>r.every(x=>typeof x==='string'&&x.trim())).map(r=>r.map(x=>x.trim()))}
+let tessP=null;
+function loadTess(){if(window.Tesseract)return Promise.resolve();if(!tessP)tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=res;s.onerror=()=>{tessP=null;rej(new Error('load'))};document.head.append(s)});return tessP}
+async function ocrExtract(blobs,verbs,lang){setStatus('Texterkennung wird geladen …');await loadTess();
+ const w=await Tesseract.createWorker(lang==='fr'?['fra','deu']:['eng','deu'],1,{logger:m=>{if(m.status==='recognizing text')setStatus('Text wird erkannt … '+Math.round(m.progress*100)+' %');else if(/load/.test(m.status))setStatus('Sprachdaten werden geladen …')}});
+ let text='';for(const b of blobs){const r=await w.recognize(b);text+=r.data.text+'\n'}await w.terminate();return parsePairs(text,verbs)}
+async function handleFiles(files){if(!files.length||imp.busy)return;imp.busy=true;const verbs=impKind()==='verbs',lang=impLang();
+ try{setStatus('Bild wird vorbereitet …');const blobs=[];for(const f of files)blobs.push(await shrink(f));
+  let rows=[];
+  if(aiOK){setStatus('Claude liest die Vokabeln … (dauert etwa 10–30 Sekunden)');try{rows=await aiExtract(blobs,verbs,lang)}catch(e){if(e&&e.code==='rate_limited'){setStatus('Gerade zu viele Anfragen. Bitte in einer Minute noch einmal.',true);imp.busy=false;return}rows=[];if(e&&e.code==='not_granted')aiOK=false}}
+  if(!rows.length&&!aiOK){if(inFrame){setStatus('Die Foto-Erkennung ist hier gerade nicht verfügbar. Nutze den Text-Weg.',true);imp.busy=false;return}rows=await ocrExtract(blobs,verbs,lang)}
+  if(!rows.length){setStatus('Leider wurden keine Vokabeln erkannt. Versuche ein schärferes Foto oder den Text-Weg.',true)}
+  else{imp.rows=imp.rows.concat(rows);imp.status=rows.length+' Einträge erkannt. Bitte unten prüfen.';imp.err=false;importView();const p=document.querySelector('.rows');p&&p.scrollIntoView({behavior:'smooth',block:'start'})}
+ }catch(e){setStatus(aiOK?'Das hat nicht geklappt. Bitte noch einmal versuchen.':'Die Texterkennung braucht eine Internetverbindung. Ohne Internet: Text-Weg oder Von Hand.',true)}
+ imp.busy=false}
+function saveImport(){const verbs=impKind()==='verbs';const rows=imp.rows.map(r=>r.map(x=>String(x||'').trim())).filter(r=>verbs?r.slice(0,4).every(Boolean):r[0]&&r[1]);
+ if(!rows.length){toast('Keine vollständigen Einträge');return}
+ let l=impList();
+ if(!l){l={id:uid(),name:imp.name.trim()||(imp.kind==='verbs'?'Unregelmäßige Verben':LANG[imp.lang]+' '+new Date().toLocaleDateString('de-DE')),lang:imp.lang,kind:imp.kind,created:Date.now(),items:[]};S.lists.push(l)}
+ const have=new Set(l.items.map(i=>norm(i.q)+'|'+norm([].concat(i.a).join('|'))));let n=0;
+ for(const r of rows){const a=verbs?r.slice(1,4):r[1];const key=norm(r[0])+'|'+norm([].concat(a).join('|'));if(have.has(key))continue;have.add(key);l.items.push(mkItem(r[0],a));n++}
+ save();imp=null;toast(n+' neue Einträge gespeichert');location.hash='liste-'+l.id}
+
+/* ---------- Listen aus dem Repository (listen/index.json) ---------- */
+let packOffer=[],packChecked=0;
+async function checkPacks(force){if(inFrame||!navigator.onLine)return;if(!force&&Date.now()-packChecked<6e5)return;packChecked=Date.now();
+ try{const r=await fetch('listen/index.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();const ls=Array.isArray(j.lists)?j.lists:[];
+  packOffer=ls.filter(p=>p&&typeof p.id==='string'&&typeof p.file==='string'&&typeof p.name==='string'&&(S.packs[p.id]||0)<(+p.version||1)&&!/[\\:]|\.\./.test(p.file));
+  if(route()[0]==='start')render()}catch(e){}}
+async function addPack(p){const r=await fetch('listen/'+p.file,{cache:'no-store'});if(!r.ok)throw new Error('http');const j=await r.json();
+ const kind=p.kind==='verbs'?'verbs':'vocab',lang=p.lang==='fr'?'fr':'en';
+ const rows=(Array.isArray(j.items)?j.items:[]).filter(x=>Array.isArray(x)&&x.length>=(kind==='verbs'?4:2)&&x.every(v=>typeof v==='string'&&v.trim())).map(x=>x.map(v=>v.trim()));
+ if(!rows.length)throw new Error('leer');
+ let l=S.lists.find(x=>x.src===p.id),added=0;
+ if(!l){l={id:uid(),src:p.id,name:p.name,lang,kind,created:Date.now(),items:[]};S.lists.push(l)}
+ for(const x of rows){const a=kind==='verbs'?x.slice(1,4):x[1];const it=l.items.find(i=>norm(i.q)===norm(x[0]));if(it)it.a=a;else{l.items.push(mkItem(x[0],a));added++}}
+ S.packs[p.id]=+p.version||1;return added}
+function packDialog(){const m=modal(`<h2>Neue Vokabeln</h2><p class="muted small">Bereits vorhandene Listen werden ergänzt, dein Lernstand bleibt erhalten.</p>
+ ${packOffer.map((p,i)=>{const have=S.lists.some(l=>l.src===p.id);return`<label class="pk"><input type="checkbox" value="${i}" checked><span><b>${esc(p.name)}</b><br><span class="muted small">${p.kind==='verbs'?'Unregelmäßige Verben':LANG[p.lang==='fr'?'fr':'en']}${p.count?' · '+(+p.count)+' Einträge':''}${have?' · Aktualisierung':''}</span></span></label>`}).join('')}
+ <div class="actions"><button class="btn ghost" data-x="skip">Nicht hinzufügen</button><button class="btn ghost" data-x="0">Später</button><button class="btn primary" data-x="add">Hinzufügen</button></div><p class="status" id="pkSt"></p>`);
+ m.addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(e.target===m||(b&&b.dataset.x==='0')){m.remove();return}if(!b)return;
+  const sel=[...m.querySelectorAll('.pk input')].filter(c=>c.checked).map(c=>packOffer[+c.value]);
+  if(b.dataset.x==='skip'){(sel.length?sel:packOffer).forEach(p=>S.packs[p.id]=+p.version||1);save();packOffer=packOffer.filter(p=>(S.packs[p.id]||0)<(+p.version||1));m.remove();render();return}
+  if(!sel.length){toast('Bitte mindestens eine Liste auswählen');return}
+  b.disabled=true;const st=m.querySelector('#pkSt');let n=0,fail=0;
+  for(const p of sel){st.textContent='Lade „'+p.name+'“ …';try{n+=await addPack(p)}catch(err){fail++}}
+  save();packOffer=packOffer.filter(p=>(S.packs[p.id]||0)<(+p.version||1));m.remove();render();
+  toast(fail?`${n} Einträge hinzugefügt, ${fail} Liste(n) nicht geladen – bitte mit Internet erneut versuchen`:`${n} neue Einträge hinzugefügt`)})}
+
+/* ---------- Settings ---------- */
+function settingsView(){const st=S.settings;const standalone=matchMedia('(display-mode: standalone)').matches;
+ app.innerHTML=`<header class="band"><div class="wrap"><h1>Einstellungen</h1><p>Abfrage anpassen und Lernstand sichern.</p></div></header>
+ <section class="wrap">
+  <div class="panel"><h2>Abfrage</h2>
+   <label class="switch"><span>Karten pro Runde</span><select data-set="size">${[10,15,20,30,50].map(n=>`<option ${st.size===n?'selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="switch"><span>Akzente streng werten<br><span class="muted small">Aus: „ecole“ statt „école“ zählt als richtig, mit Hinweis.</span></span><input type="checkbox" data-set="strict" ${st.strict?'checked':''}></label>
+   <label class="switch"><span>„to“ bei englischen Verben freiwillig<br><span class="muted small">„remember“ und „to remember“ zählen beide.</span></span><input type="checkbox" data-set="toOpt" ${st.toOpt?'checked':''}></label>
+  </div>
+  <div class="panel"><h2>So funktioniert der Kasten</h2><p class="muted">Neue Wörter starten vorne. Richtig beantwortet wandert eine Karte ein Fach weiter und kommt seltener dran: Fach 2 nach 1 Tag, Fach 3 nach 3 Tagen, Fach 4 nach 7 Tagen, Fach 5 nach 3 Wochen. Ein falsches Wort fällt zurück in Fach 1 und wird in derselben Runde noch einmal gefragt.</p></div>
+  <div class="panel"><h2>Datensicherung</h2>
+   <p class="muted small">${inFrame?'Dein Lernstand wird in deinem Claude-Konto gespeichert, sobald du angemeldet bist, und zusätzlich in diesem Browser.':'Dein Lernstand ist nur auf diesem Gerät gespeichert. Sichere ihn ab und zu.'}</p>
+   <div class="actions"><button class="btn" data-act="exportCopy">Sicherung kopieren</button>${inFrame?'':'<button class="btn" data-act="exportFile">Als Datei speichern</button>'}</div>
+   <label class="lbl" for="bk">Sicherung einspielen</label><textarea id="bk" placeholder="Kopierte Sicherung hier einfügen" style="min-height:90px"></textarea>
+   <div class="actions"><label class="btn ghost" style="position:relative">Datei wählen<input type="file" id="bkFile" accept=".json,application/json,text/plain" style="position:absolute;inset:0;opacity:0"></label><button class="btn primary" data-act="importBk">Einspielen</button></div>
+  </div>
+  ${(!inFrame&&!standalone)?`<div class="panel"><h2>Als App installieren</h2><p class="muted small">In Chrome: Menü ⋮ → „Zum Startbildschirm hinzufügen“. Danach startet der Vokabelkasten wie eine App, auch ohne Internet.</p>${deferredInstall?'<div class="actions"><button class="btn primary" data-act="install">Jetzt installieren</button></div>':''}</div>`:''}
+  <div class="panel"><h2>Listen</h2><div class="actions" style="margin-top:0">${inFrame?'':'<button class="btn" data-act="checkPacks">Nach neuen Listen suchen</button>'}<button class="btn ghost" data-act="restoreVerbs">Verbliste neu hinzufügen</button><button class="btn ghost" data-act="delSamples">Beispiel-Listen löschen</button></div></div>
+  <p class="muted small" style="text-align:center">Vokabelkasten · Version ${VERSION}</p>
+ </section>`}
+
+/* ---------- Events ---------- */
+const act={
+ practice:b=>startSession(b.dataset.f),
+ quit:async()=>{if(Object.keys(sess.first).length===0||await ask('Runde beenden?','Deine bisherigen Antworten sind gespeichert.','Beenden')){sess=null;location.hash='start'}},
+ home:()=>{sess=null;location.hash='start'},
+ again:()=>{const f=sess.f;sess=null;startSession(f)},
+ dunno:()=>{const f=document.getElementById('ans');f.querySelectorAll('input').forEach(i=>i.value='');grade()},
+ override:()=>{sess.res.ok=true;next()},
+ addTo:b=>{imp=newImp(b.dataset.id);location.hash='neu'},
+ rename:async b=>{const l=S.lists.find(x=>x.id===b.dataset.id);const n=await askText('Liste umbenennen',l.name);if(n){l.name=n;delete l.sample;save();render()}},
+ reset:async b=>{const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Fortschritt zurücksetzen?','Alle Karten dieser Liste kommen wieder nach vorne.','Zurücksetzen',true)){l.items.forEach(i=>{i.box=0;i.due=0;i.ok=0;i.bad=0});save();render()}},
+ delList:async b=>{const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Liste löschen?',`„${l.name}“ mit ${l.items.length} Einträgen wird gelöscht.`,'Löschen',true)){S.lists=S.lists.filter(x=>x!==l);save();location.hash='start'}},
+ editItem:b=>{const l=S.lists.find(x=>x.id===b.dataset.l);editItem(l,l.items.find(i=>i.id===b.dataset.i))},
+ impSet:b=>{const k=b.dataset.k,v=b.dataset.v;imp[k]=v;if(k==='lang'&&v==='fr')imp.kind='vocab';if(k==='lang'||k==='kind'){if(imp.rows.length&&(imp.kind==='verbs')!==(imp.rows[0].length>=4))imp.rows=[]}imp.status='';importView()},
+ impParse:()=>{const t=document.getElementById('impText').value;imp.text=t;const rows=parsePairs(t,impKind()==='verbs');if(!rows.length){setStatus('Keine Paare gefunden. Schreibe z. B.: die Schule = school',true);return}imp.rows=imp.rows.concat(rows);imp.text='';imp.status=rows.length+' Einträge übernommen.';importView()},
+ impAdd:b=>{const w=impKind()==='verbs'?4:2;for(let i=0;i<+b.dataset.n;i++)imp.rows.push(Array(w).fill(''));importView();const ins=document.querySelectorAll('.rows input[data-c="0"]');const e=[...ins].find(x=>!x.value);e&&e.focus()},
+ impDel:b=>{imp.rows.splice(+b.dataset.i,1);importView()},
+ impSwap:()=>{imp.rows=imp.rows.map(r=>r.length>=4?[r[3],r[0],r[1],r[2]]:[r[1],r[0]]);importView()},
+ impSave:saveImport,
+ exportCopy:async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Sicherung kopiert – z. B. in einer Notiz einfügen')}catch(e){const b=document.getElementById('bk');b.value=t;b.select();toast('Text markiert – bitte kopieren')}},
+ exportFile:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='vokabelkasten-sicherung-'+dayKey()+'.json';document.body.append(a);a.click();a.remove()},
+ importBk:async()=>{const t=document.getElementById('bk').value.trim();if(!t){toast('Bitte zuerst eine Sicherung einfügen');return}let r;try{r=JSON.parse(t)}catch(e){r=null}if(!valid(r)){toast('Das ist keine gültige Sicherung');return}
+  if(await ask('Sicherung einspielen?','Der aktuelle Lernstand wird durch die Sicherung ersetzt.','Einspielen',true)){S=migrate(r);save();toast('Sicherung eingespielt');location.hash='start'}},
+ packs:packDialog,
+ checkPacks:async()=>{packChecked=0;await checkPacks(true);toast(packOffer.length?packOffer.length+' neue Liste(n) gefunden':'Keine neuen Listen');if(packOffer.length)location.hash='start'},
+ install:async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;render()},
+ restoreVerbs:()=>{S.lists.push(verbList());save();toast('Verbliste hinzugefügt');location.hash='start'},
+ delSamples:async()=>{const n=S.lists.filter(l=>l.sample).length;if(!n){toast('Keine Beispiel-Listen vorhanden');return}if(await ask('Beispiel-Listen löschen?',n+' Beispiel-Listen werden entfernt.','Löschen',true)){S.lists=S.lists.filter(l=>!l.sample);save();toast('Gelöscht')}}
+};
+app.addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(k){const i=lastInput;if(i&&!i.readOnly){const s=i.selectionStart??i.value.length,en=i.selectionEnd??s;i.value=i.value.slice(0,s)+k.dataset.key+i.value.slice(en);i.focus();i.setSelectionRange(s+1,s+1)}return}
+ const b=e.target.closest('[data-act]');if(b&&act[b.dataset.act]){e.preventDefault();act[b.dataset.act](b)}});
+app.addEventListener('mousedown',e=>{if(e.target.closest('[data-key]'))e.preventDefault()});
+app.addEventListener('focusin',e=>{if(e.target.matches('#ans input'))lastInput=e.target});
+app.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='ans'){if(!sess)return;if(sess.res)next();else grade()}});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('#ans input')&&!sess.res){const ins=[...document.querySelectorAll('#ans input')];const i=ins.indexOf(e.target);if(i<ins.length-1){e.preventDefault();ins[i+1].focus()}}});
+app.addEventListener('input',e=>{const t=e.target;if(t.dataset.r!==undefined&&imp){imp.rows[+t.dataset.r][+t.dataset.c]=t.value}else if(t.id==='impName')imp.name=t.value;else if(t.id==='impText')imp.text=t.value;else if(t.id==='flt'){listFilter=t.value;const l=S.lists.find(x=>x.id===route()[1]);l&&drawWords(l)}});
+app.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='impTarget'){imp.target=t.value;imp.rows=[];imp.status='';importView()}
+ else if(t.id==='impFile'){handleFiles([...t.files]);t.value=''}
+ else if(t.id==='bkFile'){const f=t.files[0];if(f)f.text().then(x=>{document.getElementById('bk').value=x;toast('Datei geladen – jetzt „Einspielen“')})}
+ else if(t.dataset.set){const k=t.dataset.set;S.settings[k]=t.type==='checkbox'?t.checked:+t.value;save();toast('Gespeichert')}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&sess&&sess.res&&route()[0]==='ueben'&&!(e.target.closest&&e.target.closest('form,.modal,button'))){e.preventDefault();next()}});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(route()[0]==='mehr')render()});
+
+render();
+initClaude();
+checkPacks(true);
+window.addEventListener('online',()=>checkPacks(true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkPacks()});
+if(!inFrame&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
