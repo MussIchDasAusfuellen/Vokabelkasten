@@ -184,7 +184,7 @@ background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradien
 
 <script>
 {
-const VERSION='1.6 · 07.12.2026';
+const VERSION='1.7 · 07.12.2026';
 const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const app=document.getElementById('app');
@@ -261,10 +261,14 @@ function variants(exp,lang,toOpt){const out=new Set();const parts=[exp,...exp.sp
  for(const p of exp.split(/\s*[\/;|]\s*/)){const cs=p.split(/\s*,\s*/);if(cs.length>1&&cs.every(c=>c.split(' ').length<=3))parts.push(...cs)}
  for(const p of parts){if(!p)continue;for(const v of [p.replace(/[()]/g,''),p.replace(/\([^)]*\)/g,'')]){const n=norm(v);if(!n)continue;out.add(n);if(lang==='en'&&toOpt&&n.startsWith('to '))out.add(n.slice(3))}}
  return[...out]}
+/* Apostrophe: fehlender Apostroph (heres) und ausgeschriebene Formen (here is) zählen als richtig */
+const noApo=s=>s.replace(/'/g,'');
+const expand=s=>s.replace(/\blet's\b/g,'let us').replace(/\bcan't\b/g,'can not').replace(/\bwon't\b/g,'will not').replace(/\bshan't\b/g,'shall not').replace(/n't\b/g,' not').replace(/'re\b/g,' are').replace(/'m\b/g,' am').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d\b/g,' would').replace(/\b(it|here|there|that|what|who|where|how|he|she|this)'s\b/g,'$1 is').replace(/\bcannot\b/g,'can not');
+const looseEq=(a,b,lang)=>noApo(a)===noApo(b)||(lang==='en'&&noApo(expand(a))===noApo(expand(b)));
 function checkOne(input,exp,lang,toOpt){let a=norm(input);if(!a)return'wrong';const tries=[a];if(lang==='en'&&toOpt&&a.startsWith('to '))tries.push(a.slice(3));
  const vs=variants(String(exp),lang,toOpt);
- if(tries.some(t=>vs.includes(t)))return'right';
- if(tries.some(t=>vs.some(v=>fold(v)===fold(t))))return'accent';
+ if(tries.some(t=>vs.includes(t)||vs.some(v=>looseEq(t,v,lang))))return'right';
+ if(tries.some(t=>vs.some(v=>fold(v)===fold(t)||looseEq(fold(t),fold(v),lang))))return'accent';
  const best=Math.min(...tries.flatMap(t=>vs.map(v=>lev(fold(t),fold(v)))));const L=Math.max(...vs.map(v=>v.length),1);
  if(best<=(L>=9?2:L>=4?1:0))return'typo';return'wrong'}
 
@@ -358,7 +362,7 @@ function grade(){const s=sess,c=s.queue[s.i],f=document.getElementById('ans');co
  const msg={right:['right','Richtig!',''],accent:['near',ok?'Fast perfekt – achte auf die Akzente:':'Achte auf die Akzente. Richtig ist:',sol],typo:['wrong','Knapp daneben! Richtig ist:',sol],wrong:['wrong','Leider falsch. Richtig ist:',sol]}[r];
  if(r==='right'&&c.l.kind==='verbs')msg[2]=sol;
  document.getElementById('fb').innerHTML=`<div class="fb-box ${msg[0]}">${msg[1]}${msg[2]?`<span class="sol">${esc(msg[2])}</span>`:''}</div>`;
- document.getElementById('acts').innerHTML=(ok?'':`<button type="button" class="btn ghost" data-act="override">Ich hatte recht</button>`)+`<button class="btn primary" id="nextBtn">Weiter</button>`;
+ document.getElementById('acts').innerHTML=`<button class="btn primary" id="nextBtn">Weiter</button>`;
  const card=document.getElementById('card');card.classList.add(ok?'ok':'bad');
  setTimeout(()=>{const n=document.getElementById('nextBtn');n&&n.focus()},30)}
 function applyRes(ok){const s=sess,c=s.queue[s.i],it=c.it;const first=!(it.id in s.first);
@@ -573,7 +577,6 @@ const act={
  home:()=>{sess=null;location.hash='start'},
  again:()=>{const f=sess.f;sess=null;startSession(f)},
  dunno:()=>{const f=document.getElementById('ans');f.querySelectorAll('input').forEach(i=>i.value='');grade()},
- override:()=>{sess.res.ok=true;next()},
  addTo:b=>{if(RO())return roMsg();imp=newImp(b.dataset.id);location.hash='neu'},
  rename:async b=>{if(RO())return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);const n=await askText('Liste umbenennen',l.name);if(n){l.name=n;delete l.sample;save();render()}},
  reset:async b=>{if(RO())return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Fortschritt zurücksetzen?','Alle Karten dieser Liste kommen wieder nach vorne.','Zurücksetzen',true)){l.items.forEach(i=>{i.box=0;i.due=0;i.ok=0;i.bad=0});save();render()}},
