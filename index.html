@@ -86,6 +86,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);outline:none}
 .streak div{flex:1 1 140px;background:var(--panel);border-radius:var(--r);padding:14px 16px}
 .streak b{display:block;font-size:28px;line-height:1.1}
 .empty{text-align:center;padding:30px 20px}
+.ro{background:var(--soft);border-radius:var(--r);padding:14px 16px;margin-top:18px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:120px;margin:10px 0 4px}
+.days div{background:var(--line);border-radius:4px 4px 0 0;position:relative;min-height:3px}
+.days div i{position:absolute;left:0;right:0;bottom:0;background:var(--green);border-radius:4px 4px 0 0}
+.dl{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mute);text-align:center}
+.hard td{padding:8px 6px;border-bottom:1px solid var(--line)}.hard{width:100%;border-collapse:collapse;font-size:16px}.hard .n{text-align:right;white-space:nowrap;color:var(--mute)}
 .pack{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:2px solid var(--blue);margin-top:20px}
 .pk{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .pk input{width:24px;height:24px;min-height:0;flex:none;margin-top:2px;accent-color:var(--blue)}
@@ -177,7 +183,7 @@ background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradien
 
 <script>
 {
-const VERSION='1.4 · 07.12.2026';
+const VERSION='1.5 · 07.12.2026';
 const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const app=document.getElementById('app');
@@ -230,6 +236,7 @@ async function initClaude(){
  if(location.hash==='#neu')render();
 }
 
+function roMsg(){toast('Eltern-Ansicht: Änderungen sind hier ausgeschaltet')}
 let tT=0;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2600)}
 function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';document.body.append(m);return m}
 function ask(title,text,ok,danger){return new Promise(res=>{const m=modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="actions"><button class="btn ghost" data-x="0">Abbrechen</button><button class="btn ${danger?'danger':'primary'}" data-x="1">${esc(ok||'OK')}</button></div>`);
@@ -277,14 +284,15 @@ function home(){const now=Date.now();const boxes=[0,0,0,0,0,0];const due={en:0,f
  app.innerHTML=`<header class="hero"><div class="wrap">
   <div class="brand"><svg viewBox="0 0 32 32"><rect x="3" y="11" width="26" height="17" rx="3" fill="#fff"/><rect x="7" y="4" width="18" height="12" rx="2" fill="#ffd84d"/><path d="M7 9h18" stroke="#d62f3a" stroke-width="1.6"/><rect x="3" y="15" width="26" height="13" rx="3" fill="#c9d2f5"/></svg>Vokabelkasten</div>
   <p class="sub">${greet}</p>
-  <h1>${total?`${total} ${total===1?'Karte wartet':'Karten warten'} auf dich`:'Für heute ist alles gelernt'}</h1>
-  <p class="sub">${total?`Eine Runde hat bis zu ${S.settings.size} Karten.`:'Du kannst trotzdem die schwierigsten Wörter wiederholen.'}</p>
+  <h1>${GH.ro?`Lernstand: ${total} ${total===1?'Karte':'Karten'} fällig`:total?`${total} ${total===1?'Karte wartet':'Karten warten'} auf dich`:'Für heute ist alles gelernt'}</h1>
+  <p class="sub">${GH.ro?'Ansicht vom Elternhandy – nur lesen.':total?`Eine Runde hat bis zu ${S.settings.size} Karten.`:'Du kannst trotzdem die schwierigsten Wörter wiederholen.'}</p>
   <div class="kasten" aria-label="Karten pro Fach">${kasten}</div>
-  ${totalWords?`<button class="btn big cta" data-act="practice" data-f="all">${total?'Jetzt üben':'Extra-Runde starten'}</button><div class="chips">${chips}</div>`:''}
+  ${totalWords&&!GH.ro?`<button class="btn big cta" data-act="practice" data-f="all">${total?'Jetzt üben':'Extra-Runde starten'}</button><div class="chips">${chips}</div>`:''}
  </div></header>
  <section class="wrap">
-  ${packOffer.length?`<div class="panel pack"><div><b>Neue Vokabeln verfügbar</b><br><span class="muted small">${esc(packOffer.map(p=>p.name).join(', '))}</span></div><button class="btn primary" data-act="packs">Ansehen</button></div>`:''}
-  <div class="row-h"><h2>Meine Listen</h2><a class="btn" href="#neu">+ Neue Liste</a></div>
+  ${GH.ro?roReport():''}
+  ${packOffer.length&&!GH.ro?`<div class="panel pack"><div><b>Neue Vokabeln verfügbar</b><br><span class="muted small">${esc(packOffer.map(p=>p.name).join(', '))}</span></div><button class="btn primary" data-act="packs">Ansehen</button></div>`:''}
+  <div class="row-h"><h2>${GH.ro?'Listen':'Meine Listen'}</h2>${GH.ro?'':'<a class="btn" href="#neu">+ Neue Liste</a>'}</div>
   ${lists||`<div class="panel empty"><p>Noch keine Listen. Fotografiere eine Vokabelseite oder tippe Wörter ein.</p><a class="btn primary" href="#neu">Erste Liste anlegen</a></div>`}
   <div class="streak"><div><b>${streak}</b><span class="muted">${streak===1?'Lerntag':'Lerntage'} in Folge</span></div><div><b>${t.n}</b><span class="muted">Karten heute geübt</span></div><div><b>${boxes[4]+boxes[5]}</b><span class="muted">Wörter sitzen sicher</span></div></div>
  </section>`}
@@ -293,8 +301,20 @@ function listCard(l){const n=l.items.length,now=Date.now();const due=l.items.fil
  const ic=l.kind==='verbs'?'V':l.lang==='fr'?'FR':'EN';
  return`<a class="lst" href="#liste-${esc(l.id)}"><span class="ic">${ic}</span><span class="tx"><h3>${esc(l.name)}${l.sample?'<span class="tag">Beispiel</span>':''}</h3><span class="meter">${bar}</span><span class="muted small">${n} ${l.kind==='verbs'?'Verben':'Wörter'} · ${c[4]+c[5]} sicher</span></span><span class="due"><b>${due}</b>fällig</span></a>`}
 
+function roReport(){const days=S.stats.days,cols=[];let mx=1;
+ for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=dayKey(d.getTime());const v=days[k]||{n:0,ok:0};mx=Math.max(mx,v.n);cols.push({d,v})}
+ const bars=cols.map(c=>`<div style="height:${c.v.n?Math.max(6,c.v.n/mx*100):3}%" title="${c.v.n} Karten, ${c.v.ok} richtig">${c.v.n?`<i style="height:${c.v.ok/c.v.n*100}%"></i>`:''}</div>`).join('');
+ const lbl=cols.map((c,i)=>`<span>${i%2?'':c.d.getDate()+'.'}</span>`).join('');
+ const n14=cols.reduce((a,c)=>a+c.v.n,0),ok14=cols.reduce((a,c)=>a+c.v.ok,0);
+ const all=[];S.lists.forEach(l=>l.items.forEach(it=>{if(it.bad)all.push({l,it})}));all.sort((a,b)=>b.it.bad-a.it.bad||(a.it.ok-b.it.ok));
+ const last=Math.max(0,...S.lists.flatMap(l=>l.items.map(i=>i.last||0)));
+ return`<div class="ro"><span><b>Eltern-Ansicht</b> · Stand des Kinderhandys: ${esc(fmtT(S.updatedAt||0))}</span><button class="btn" data-act="ghRefresh">Aktualisieren</button></div>
+ <div class="panel"><h2>Die letzten 14 Tage</h2><p class="muted small">${n14} Karten geübt${n14?`, davon ${Math.round(ok14/n14*100)} % beim ersten Versuch richtig`:''}. Grün = richtig. ${last?'Zuletzt geübt: '+esc(fmtT(last)):'Noch nicht geübt.'}</p>
+  <div class="days" aria-label="Geübte Karten pro Tag">${bars}</div><div class="dl">${lbl}</div></div>
+ ${all.length?`<div class="panel"><h2>Schwierige Wörter</h2><table class="hard"><tbody>${all.slice(0,12).map(x=>`<tr><td><b>${esc(x.it.q)}</b><br><span class="muted small">${esc([].concat(x.it.a).join(' – '))}</span></td><td class="n">${x.it.bad}× falsch<br>${x.it.ok}× richtig</td></tr>`).join('')}</tbody></table></div>`:''}`}
+
 /* ---------- Practice ---------- */
-function startSession(f){const pool=[];for(const l of S.lists){if(f==='all'||f===groupOf(l)||f==='list:'+l.id)for(const it of l.items)pool.push({l,it})}
+function startSession(f){if(GH.ro){toast('Eltern-Ansicht: Üben ist hier ausgeschaltet');return}const pool=[];for(const l of S.lists){if(f==='all'||f===groupOf(l)||f==='list:'+l.id)for(const it of l.items)pool.push({l,it})}
  if(!pool.length){toast('Diese Liste ist noch leer');return}
  const now=Date.now(),size=S.settings.size,err=x=>(x.it.bad+1)/(x.it.ok+x.it.bad+2);
  const due=pool.filter(x=>x.it.due<=now);let pick,extra=false;
@@ -375,7 +395,7 @@ function newImp(target){return{target:target||'new',name:'',lang:'en',kind:'voca
 function impList(){return imp.target==='new'?null:S.lists.find(l=>l.id===imp.target)}
 function impKind(){const l=impList();return l?l.kind:imp.kind}
 function impLang(){const l=impList();return l?l.lang:imp.lang}
-function importView(){if(!imp)imp=newImp();if(imp.target!=='new'&&!impList())imp.target='new';const verbs=impKind()==='verbs';const L=impLang();
+function importView(){if(GH.ro){app.innerHTML=`<header class="band"><div class="wrap"><h1>Neue Wörter</h1><p>In der Eltern-Ansicht nicht verfügbar – neue Listen kommen über das Kinderhandy.</p></div></header>`;return}if(!imp)imp=newImp();if(imp.target!=='new'&&!impList())imp.target='new';const verbs=impKind()==='verbs';const L=impLang();
  const seg=(key,opts,cur)=>`<div class="seg" role="group">${opts.map(o=>`<button type="button" data-act="impSet" data-k="${key}" data-v="${o[0]}" aria-pressed="${cur===o[0]}">${o[1]}</button>`).join('')}</div>`;
  const head=verbs?['Deutsch','Present','Simple Past','Past Perfect']:['Deutsch',LANG[L]];
  app.innerHTML=`<header class="band"><div class="wrap"><h1>Neue Wörter</h1><p>Foto aus dem Buch, Text einfügen oder selbst eintippen – du prüfst alles, bevor es gespeichert wird.</p></div></header>
@@ -446,7 +466,7 @@ function saveImport(){const verbs=impKind()==='verbs';const rows=imp.rows.map(r=
 
 /* ---------- Listen aus dem Repository (listen/index.json) ---------- */
 let packOffer=[],packChecked=0;
-async function checkPacks(force){if(inFrame||!navigator.onLine)return;if(!force&&Date.now()-packChecked<6e5)return;packChecked=Date.now();
+async function checkPacks(force){if(inFrame||GH.ro||!navigator.onLine)return;if(!force&&Date.now()-packChecked<6e5)return;packChecked=Date.now();
  try{const r=await fetch('listen/index.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();const ls=Array.isArray(j.lists)?j.lists:[];
   packOffer=ls.filter(p=>p&&typeof p.id==='string'&&typeof p.file==='string'&&typeof p.name==='string'&&(S.packs[p.id]||0)<(+p.version||1)&&!/[\\:]|\.\./.test(p.file));
   try{const v=await fetch('listen/verben.json',{cache:'no-store'});if(v.ok){const vj=await v.json();const it=Array.isArray(vj.items)?vj.items.filter(x=>Array.isArray(x)&&x.length>=4&&x.every(y=>typeof y==='string'&&y.trim())):[];
@@ -485,8 +505,8 @@ const fmtT=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',
 async function ghGet(){const r=await ghFetch(ghUrl(GHF));if(r.status===404){GH.sha=undefined;return null}if(!r.ok)throw r.status;const j=await r.json();GH.sha=j.sha;return JSON.parse(b64d(j.content))}
 function applyRemote(r){S=migrate(r);syncVerbs();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render()}
 function ghErr(c){return c===401?'Der Schlüssel ist ungültig oder abgelaufen.':c===403||c===404?'Kein Zugriff auf das Repository – Schlüssel-Berechtigung prüfen.':typeof c==='number'?'GitHub meldet Fehler '+c+'.':'Keine Verbindung zu GitHub.'}
-function ghDirty(){if(!ghOn())return;GH.dirty=true;ghSave();clearTimeout(ghTimer);ghTimer=setTimeout(ghPush,4000)}
-async function ghPush(){if(!ghOn()||!GH.dirty||ghBusy||!navigator.onLine)return;ghBusy=true;clearTimeout(ghTimer);
+function ghDirty(){if(!ghOn()||GH.ro)return;GH.dirty=true;ghSave();clearTimeout(ghTimer);ghTimer=setTimeout(ghPush,4000)}
+async function ghPush(){if(!ghOn()||GH.ro||!GH.dirty||ghBusy||!navigator.onLine)return;ghBusy=true;clearTimeout(ghTimer);
  try{for(let n=0;n<3;n++){const body={message:'Lernstand '+fmtT(Date.now()),content:b64e(JSON.stringify(S))};if(GH.sha)body.sha=GH.sha;
    const r=await ghFetch(ghUrl(GHF),{method:'PUT',body:JSON.stringify(body)});
    if(r.ok){const j=await r.json();GH.sha=j.content&&j.content.sha;GH.dirty=false;GH.last=Date.now();GH.err='';break}
@@ -495,19 +515,21 @@ async function ghPush(){if(!ghOn()||!GH.dirty||ghBusy||!navigator.onLine)return;
  }catch(e){GH.err=ghErr(e)}
  ghBusy=false;ghSave();updGh()}
 async function ghPull(){if(!ghOn()||!navigator.onLine)return;
+ if(GH.ro){try{const r=await ghGet();GH.err=r&&valid(r)?'':'Auf GitHub liegt noch kein Lernstand.';if(r&&valid(r)&&!sess){applyRemote(r);GH.last=Date.now()}}catch(e){GH.err=ghErr(e)}GH.dirty=false;ghSave();updGh();if(route()[0]==='start')render();return}
  try{const r=await ghGet();GH.err='';
   if(r&&valid(r)&&(r.updatedAt||0)>(S.updatedAt||0)&&!sess){applyRemote(r);GH.dirty=false;toast('Lernstand von GitHub geladen')}
   else if(!r||(r.updatedAt||0)<(S.updatedAt||0))GH.dirty=true}
  catch(e){GH.err=ghErr(e)}
  ghSave();if(GH.dirty)ghPush();else updGh()}
-function ghText(){return GH.err?GH.err:GH.dirty?'Noch nicht gesichert – passiert automatisch, sobald Internet da ist.':GH.last?'Zuletzt gesichert: '+fmtT(GH.last):'Verbunden.'}
+function ghText(){if(GH.ro)return GH.err?GH.err:'Zuletzt abgerufen: '+fmtT(GH.last||Date.now())+' · Stand des Kinderhandys: '+fmtT(S.updatedAt||0);return GH.err?GH.err:GH.dirty?'Noch nicht gesichert – passiert automatisch, sobald Internet da ist.':GH.last?'Zuletzt gesichert: '+fmtT(GH.last):'Verbunden.'}
 function updGh(t,err){const e=document.getElementById('ghSt');if(!e)return;if(t===undefined){if(!ghOn())return;t=ghText();err=!!GH.err}e.textContent=t;e.className='status'+(err?' err':'')}
 function ghPanel(){if(inFrame)return'';
- return`<div class="panel"><h2>Online-Sicherung</h2>${ghOn()?`<p>Der Lernstand wird nach jeder Übung in <b>${esc(GH.repo)}</b> gesichert.</p><p class="status" id="ghSt"></p>
-  <div class="actions"><button class="btn" data-act="ghNow">Jetzt sichern</button><button class="btn ghost" data-act="ghOff">Trennen</button></div>`
+ return`<div class="panel"><h2>Online-Sicherung</h2>${ghOn()?`<p>${GH.ro?`<b>Eltern-Ansicht:</b> Dieses Handy liest den Lernstand aus <b>${esc(GH.repo)}</b> und schreibt nie zurück.`:`Der Lernstand wird nach jeder Übung in <b>${esc(GH.repo)}</b> gesichert.`}</p><p class="status" id="ghSt"></p>
+  <div class="actions"><button class="btn" data-act="${GH.ro?'ghRefresh':'ghNow'}">${GH.ro?'Jetzt abrufen':'Jetzt sichern'}</button><button class="btn ghost" data-act="ghOff">Trennen</button></div>`
  :`<p class="muted small">Sichert den Lernstand automatisch in einem privaten GitHub-Repository. Auf einem neuen Handy lässt er sich so wiederherstellen.</p>
   <label class="lbl" for="ghRepo">Repository</label><input id="ghRepo" placeholder="benutzername/vokabelkasten-daten" autocapitalize="off" autocorrect="off" spellcheck="false">
   <label class="lbl" for="ghTok">Zugangsschlüssel</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label class="switch"><span>Nur ansehen (Eltern-Handy)<br><span class="muted small">Zeigt den Lernstand des Kinderhandys, ändert ihn aber nie.</span></span><input type="checkbox" id="ghRo"></label>
   <div class="actions"><button class="btn primary" data-act="ghConnect">Verbinden</button></div><p class="status" id="ghSt"></p>`}</div>`}
 
 /* ---------- Settings ---------- */
@@ -540,11 +562,11 @@ const act={
  again:()=>{const f=sess.f;sess=null;startSession(f)},
  dunno:()=>{const f=document.getElementById('ans');f.querySelectorAll('input').forEach(i=>i.value='');grade()},
  override:()=>{sess.res.ok=true;next()},
- addTo:b=>{imp=newImp(b.dataset.id);location.hash='neu'},
- rename:async b=>{const l=S.lists.find(x=>x.id===b.dataset.id);const n=await askText('Liste umbenennen',l.name);if(n){l.name=n;delete l.sample;save();render()}},
- reset:async b=>{const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Fortschritt zurücksetzen?','Alle Karten dieser Liste kommen wieder nach vorne.','Zurücksetzen',true)){l.items.forEach(i=>{i.box=0;i.due=0;i.ok=0;i.bad=0});save();render()}},
- delList:async b=>{const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Liste löschen?',`„${l.name}“ mit ${l.items.length} Einträgen wird gelöscht.`,'Löschen',true)){S.lists=S.lists.filter(x=>x!==l);save();location.hash='start'}},
- editItem:b=>{const l=S.lists.find(x=>x.id===b.dataset.l);editItem(l,l.items.find(i=>i.id===b.dataset.i))},
+ addTo:b=>{if(GH.ro)return roMsg();imp=newImp(b.dataset.id);location.hash='neu'},
+ rename:async b=>{if(GH.ro)return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);const n=await askText('Liste umbenennen',l.name);if(n){l.name=n;delete l.sample;save();render()}},
+ reset:async b=>{if(GH.ro)return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Fortschritt zurücksetzen?','Alle Karten dieser Liste kommen wieder nach vorne.','Zurücksetzen',true)){l.items.forEach(i=>{i.box=0;i.due=0;i.ok=0;i.bad=0});save();render()}},
+ delList:async b=>{if(GH.ro)return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Liste löschen?',`„${l.name}“ mit ${l.items.length} Einträgen wird gelöscht.`,'Löschen',true)){S.lists=S.lists.filter(x=>x!==l);save();location.hash='start'}},
+ editItem:b=>{if(GH.ro)return roMsg();const l=S.lists.find(x=>x.id===b.dataset.l);editItem(l,l.items.find(i=>i.id===b.dataset.i))},
  impSet:b=>{const k=b.dataset.k,v=b.dataset.v;imp[k]=v;if(k==='lang'&&v==='fr')imp.kind='vocab';if(k==='lang'||k==='kind'){if(imp.rows.length&&(imp.kind==='verbs')!==(imp.rows[0].length>=4))imp.rows=[]}imp.status='';importView()},
  impParse:()=>{const t=document.getElementById('impText').value;imp.text=t;const rows=parsePairs(t,impKind()==='verbs');if(!rows.length){setStatus('Keine Paare gefunden. Schreibe z. B.: die Schule = school',true);return}imp.rows=imp.rows.concat(rows);imp.text='';imp.status=rows.length+' Einträge übernommen.';importView()},
  impAdd:b=>{const w=impKind()==='verbs'?4:2;for(let i=0;i<+b.dataset.n;i++)imp.rows.push(Array(w).fill(''));importView();const ins=document.querySelectorAll('.rows input[data-c="0"]');const e=[...ins].find(x=>!x.value);e&&e.focus()},
@@ -553,25 +575,27 @@ const act={
  impSave:saveImport,
  exportCopy:async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Sicherung kopiert – z. B. in einer Notiz einfügen')}catch(e){const b=document.getElementById('bk');b.value=t;b.select();toast('Text markiert – bitte kopieren')}},
  exportFile:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='vokabelkasten-sicherung-'+dayKey()+'.json';document.body.append(a);a.click();a.remove()},
- importBk:async()=>{const t=document.getElementById('bk').value.trim();if(!t){toast('Bitte zuerst eine Sicherung einfügen');return}let r;try{r=JSON.parse(t)}catch(e){r=null}if(!valid(r)){toast('Das ist keine gültige Sicherung');return}
+ importBk:async()=>{if(GH.ro)return roMsg();const t=document.getElementById('bk').value.trim();if(!t){toast('Bitte zuerst eine Sicherung einfügen');return}let r;try{r=JSON.parse(t)}catch(e){r=null}if(!valid(r)){toast('Das ist keine gültige Sicherung');return}
   if(await ask('Sicherung einspielen?','Der aktuelle Lernstand wird durch die Sicherung ersetzt.','Einspielen',true)){S=migrate(r);syncVerbs();save();toast('Sicherung eingespielt');location.hash='start'}},
- packs:packDialog,
+ packs:()=>{if(GH.ro)return roMsg();packDialog()},
  checkPacks:async()=>{packChecked=0;await checkPacks(true);toast(packOffer.length?packOffer.length+' neue Liste(n) gefunden':'Keine neuen Listen');if(packOffer.length)location.hash='start'},
  ghConnect:async()=>{const repo=document.getElementById('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\.git$|\/$/g,'');const tok=document.getElementById('ghTok').value.trim();
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){updGh('Bitte Repository (benutzername/name) und Schlüssel eintragen.',true);return}
-  const old=GH;GH={repo,token:tok};updGh('Verbinde mit GitHub …');
+  const ro=document.getElementById('ghRo').checked;const old=GH;GH={repo,token:tok,ro};updGh('Verbinde mit GitHub …');
   try{const r=await ghFetch(ghUrl());if(!r.ok)throw r.status;const info=await r.json();
+   if(ro){const remote=await ghGet();if(!remote||!valid(remote))throw'leer';applyRemote(remote);GH.last=Date.now();GH.dirty=false;ghSave();location.hash='start';toast('Eltern-Ansicht eingerichtet');return}
    if(info.private===false&&!(await ask('Repository ist öffentlich','Der Lernstand wäre für alle sichtbar. Besser ein privates Repository verwenden.','Trotzdem verwenden',true)))throw'abbruch';
    const remote=await ghGet();
    if(remote&&valid(remote)&&await ask('Lernstand gefunden',`Auf GitHub liegt ein Lernstand vom ${fmtT(remote.updatedAt||0)}. Auf dieses Handy laden? Bei „Abbrechen“ wird er durch den Stand dieses Handys ersetzt.`,'Laden')){applyRemote(remote);GH.dirty=false;GH.last=Date.now();location.hash='mehr'}
    else GH.dirty=true;
    ghSave();if(GH.dirty)await ghPush();settingsView();if(!GH.err)toast('Online-Sicherung eingerichtet')}
-  catch(e){GH=old;ghSave();updGh(e==='abbruch'?'Abgebrochen.':ghErr(e),true)}},
+  catch(e){GH=old;ghSave();updGh(e==='abbruch'?'Abgebrochen.':e==='leer'?'Auf GitHub liegt noch kein Lernstand. Zuerst das Kinderhandy verbinden.':ghErr(e),true)}},
+ ghRefresh:async()=>{updGh('Rufe ab …');await ghPull();if(!GH.err)toast('Aktualisiert')},
  ghNow:async()=>{GH.dirty=true;updGh('Sichere …');await ghPush();if(!GH.err)toast('Gesichert')},
  ghOff:async()=>{if(await ask('Online-Sicherung trennen?','Der Lernstand bleibt auf dem Handy und auf GitHub erhalten, wird aber nicht mehr abgeglichen.','Trennen')){GH={};ghSave();settingsView()}},
  install:async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;render()},
- restoreVerbs:()=>{S.lists.push(verbList());save();toast('Verbliste hinzugefügt');location.hash='start'},
- delSamples:async()=>{const n=S.lists.filter(l=>l.sample).length;if(!n){toast('Keine Beispiel-Listen vorhanden');return}if(await ask('Beispiel-Listen löschen?',n+' Beispiel-Listen werden entfernt.','Löschen',true)){S.lists=S.lists.filter(l=>!l.sample);save();toast('Gelöscht')}}
+ restoreVerbs:()=>{if(GH.ro)return roMsg();S.lists.push(verbList());save();toast('Verbliste hinzugefügt');location.hash='start'},
+ delSamples:async()=>{if(GH.ro)return roMsg();const n=S.lists.filter(l=>l.sample).length;if(!n){toast('Keine Beispiel-Listen vorhanden');return}if(await ask('Beispiel-Listen löschen?',n+' Beispiel-Listen werden entfernt.','Löschen',true)){S.lists=S.lists.filter(l=>!l.sample);save();toast('Gelöscht')}}
 };
 app.addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(k){const i=lastInput;if(i&&!i.readOnly){const s=i.selectionStart??i.value.length,en=i.selectionEnd??s;i.value=i.value.slice(0,s)+k.dataset.key+i.value.slice(en);i.focus();i.setSelectionRange(s+1,s+1)}return}
  const b=e.target.closest('[data-act]');if(b&&act[b.dataset.act]){e.preventDefault();act[b.dataset.act](b)}});
@@ -594,7 +618,7 @@ checkPacks(true);
 ghPull();
 window.addEventListener('online',()=>{checkPacks(true);ghPush()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')ghPush()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkPacks()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkPacks();if(GH.ro)ghPull()}});
 if(!inFrame&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
