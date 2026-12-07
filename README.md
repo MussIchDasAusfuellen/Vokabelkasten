@@ -12,8 +12,8 @@ Die App schaut beim Start in `listen/index.json` nach neuen Listen und bietet si
 ```json
 {
   "lists": [
-    {"id": "en-unit3", "name": "Englisch Unit 3", "lang": "en", "kind": "vocab",
-     "file": "en-unit3.json", "version": 1, "count": 24}
+    {"id": "englisch", "name": "Englisch", "lang": "en", "kind": "vocab",
+     "file": "englisch.json", "version": 1, "count": 58}
   ]
 }
 ```
@@ -23,20 +23,22 @@ Die App schaut beim Start in `listen/index.json` nach neuen Listen und bietet si
 - `version`: erhöhen, wenn die Liste ergänzt wurde – die App bietet sie dann erneut an
   und fügt nur neue Wörter hinzu; der Lernstand bleibt erhalten
 
-Listen-Datei, z. B. `listen/en-unit3.json`:
+Listen-Datei, z. B. `listen/englisch.json`:
 
 ```json
 {"items": [["die Schule", "school"], ["schnell", "fast / quick"]]}
 ```
 
-Für Verben: `["gehen", "go", "went", "gone"]`.
 Mehrere richtige Antworten mit ` / ` trennen.
 
 ## Eingebaute Verbliste
 
-Die Liste „Unregelmäßige Verben“ steht in `index.html` (`VERBS`). Wird sie geändert,
-`VERBS_V` um 1 erhöhen – die App gleicht die Liste dann beim nächsten Start ab und
-behält den Lernstand der Verben, die drin bleiben.
+Die Liste „Unregelmäßige Verben“ steht in `listen/verben.json`
+(`["deutsch", "infinitive", "simple past", "past participle"]`).
+Wird sie geändert, `version` um 1 erhöhen – die App gleicht die Liste beim nächsten
+Start mit Internet ab: Verben, die nicht mehr in der Datei stehen, fallen weg; der
+Lernstand der übrigen bleibt erhalten. Die Kopie in `index.html` (`VERBS`) ist nur der
+Startwert für neue Installationen.
 
 ## App aktualisieren
 
