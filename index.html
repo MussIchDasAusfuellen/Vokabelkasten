@@ -184,7 +184,7 @@ background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradien
 
 <script>
 {
-const VERSION='1.7 · 07.12.2026';
+const VERSION='1.8 · 07.12.2026';
 const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const app=document.getElementById('app');
@@ -267,7 +267,8 @@ const expand=s=>s.replace(/\blet's\b/g,'let us').replace(/\bcan't\b/g,'can not')
 const looseEq=(a,b,lang)=>noApo(a)===noApo(b)||(lang==='en'&&noApo(expand(a))===noApo(expand(b)));
 function checkOne(input,exp,lang,toOpt){let a=norm(input);if(!a)return'wrong';const tries=[a];if(lang==='en'&&toOpt&&a.startsWith('to '))tries.push(a.slice(3));
  const vs=variants(String(exp),lang,toOpt);
- if(tries.some(t=>vs.includes(t)||vs.some(v=>looseEq(t,v,lang))))return'right';
+ if(tries.some(t=>vs.includes(t)||(lang==='en'&&vs.some(v=>expand(t)===expand(v)))))return'right';
+ if(tries.some(t=>vs.some(v=>looseEq(t,v,lang))))return'apo';
  if(tries.some(t=>vs.some(v=>fold(v)===fold(t)||looseEq(fold(t),fold(v),lang))))return'accent';
  const best=Math.min(...tries.flatMap(t=>vs.map(v=>lev(fold(t),fold(v)))));const L=Math.max(...vs.map(v=>v.length),1);
  if(best<=(L>=9?2:L>=4?1:0))return'typo';return'wrong'}
@@ -354,12 +355,12 @@ function practice(){const s=sess;if(s.i>=s.queue.length)return summary();const c
 function grade(){const s=sess,c=s.queue[s.i],f=document.getElementById('ans');const ins=[...f.querySelectorAll('input')];const st=S.settings;
  let per;if(c.l.kind==='verbs')per=c.it.a.map((exp,k)=>checkOne(k===2?ins[k].value.replace(/^\s*had\s+/i,''):ins[k].value,exp,'en',k===0&&st.toOpt));
  else per=[checkOne(ins[0].value,c.it.a,c.l.lang,st.toOpt)];
- const okOne=r=>r==='right'||(r==='accent'&&!st.strict);
- const ok=per.every(okOne);const r=per.every(x=>x==='right')?'right':ok?'accent':per.some(x=>x==='typo'||x==='accent')&&per.every(x=>x!=='wrong')?'typo':'wrong';
+ const okOne=r=>r==='right'||r==='apo'||(r==='accent'&&!st.strict);
+ const ok=per.every(okOne);const r=per.every(x=>x==='right')?'right':ok?(per.includes('accent')?'accent':'apo'):per.some(x=>x==='typo'||x==='accent')&&per.every(x=>x!=='wrong')?'typo':'wrong';
  s.res={ok,r};
  ins.forEach((inp,k)=>{inp.readOnly=true;inp.classList.add(okOne(per[k])?(per[k]==='right'?'ok':'near'):'bad')});
  const sol=c.l.kind==='verbs'?c.it.a.join(' – '):c.it.a;
- const msg={right:['right','Richtig!',''],accent:['near',ok?'Fast perfekt – achte auf die Akzente:':'Achte auf die Akzente. Richtig ist:',sol],typo:['wrong','Knapp daneben! Richtig ist:',sol],wrong:['wrong','Leider falsch. Richtig ist:',sol]}[r];
+ const msg={right:['right','Richtig!',''],apo:['near','Richtig! Achte nur auf den Apostroph:',sol],accent:['near',ok?'Fast perfekt – achte auf die Akzente:':'Achte auf die Akzente. Richtig ist:',sol],typo:['wrong','Knapp daneben! Richtig ist:',sol],wrong:['wrong','Leider falsch. Richtig ist:',sol]}[r];
  if(r==='right'&&c.l.kind==='verbs')msg[2]=sol;
  document.getElementById('fb').innerHTML=`<div class="fb-box ${msg[0]}">${msg[1]}${msg[2]?`<span class="sol">${esc(msg[2])}</span>`:''}</div>`;
  document.getElementById('acts').innerHTML=`<button class="btn primary" id="nextBtn">Weiter</button>`;
