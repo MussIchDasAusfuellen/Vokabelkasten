@@ -184,7 +184,7 @@ background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradien
 
 <script>
 {
-const VERSION='1.8 · 07.12.2026';
+const VERSION='1.9 · 08.12.2026';
 const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const app=document.getElementById('app');
@@ -490,7 +490,10 @@ async function addPack(p){const r=await fetch('listen/'+p.file,{cache:'no-store'
  if(!rows.length)throw new Error('leer');
  let l=S.lists.find(x=>x.src===p.id),added=0;
  if(!l){l={id:uid(),src:p.id,name:p.name,lang,kind,created:Date.now(),items:[]};S.lists.push(l)}
- for(const x of rows){const a=kind==='verbs'?x.slice(1,4):x[1];const it=l.items.find(i=>norm(i.q)===norm(x[0]));if(it)it.a=a;else{l.items.push(mkItem(x[0],a));added++}}
+ /* zuerst über die deutsche Seite zuordnen, sonst über die Antwort (geänderte Übersetzung behält den Lernstand) */
+ const used=new Set(),todo=[],ak=a=>norm([].concat(a).join('|'));
+ for(const x of rows){const a=kind==='verbs'?x.slice(1,4):x[1];const it=l.items.find(i=>!used.has(i)&&norm(i.q)===norm(x[0]));if(it){used.add(it);it.a=a}else todo.push([x[0],a])}
+ for(const[q,a]of todo){const it=l.items.find(i=>!used.has(i)&&ak(i.a)===ak(a));if(it){used.add(it);it.q=q;it.a=a}else{l.items.push(mkItem(q,a));added++}}
  S.packs[p.id]=+p.version||1;return added}
 function packDialog(){const m=modal(`<h2>Neue Vokabeln</h2><p class="muted small">Bereits vorhandene Listen werden ergänzt, dein Lernstand bleibt erhalten.</p>
  ${packOffer.map((p,i)=>{const have=S.lists.some(l=>l.src===p.id);return`<label class="pk"><input type="checkbox" value="${i}" checked><span><b>${esc(p.name)}</b><br><span class="muted small">${p.kind==='verbs'?'Unregelmäßige Verben':LANG[p.lang==='fr'?'fr':'en']}${p.count?' · '+(+p.count)+' Einträge':''}${have?' · Aktualisierung':''}</span></span></label>`}).join('')}
