@@ -184,7 +184,7 @@ background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradien
 
 <script>
 {
-const VERSION='1.9 · 08.12.2026';
+const VERSION='2.0 · 10.12.2026';
 const DAY=864e5, INT=[0,0,1,3,7,21], LS='vokabelkasten-v1';
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const app=document.getElementById('app');
@@ -390,15 +390,16 @@ function listView(id){const l=S.lists.find(x=>x.id===id);if(!l){location.hash='s
  </section>`;
  drawWords(l)}
 function drawWords(l){const q=norm(listFilter);const its=l.items.filter(i=>!q||norm(i.q).includes(q)||norm([].concat(i.a).join(' ')).includes(q));
- document.getElementById('wl').innerHTML=its.length?`<table class="words"><tbody>${its.map(i=>`<tr><td>${esc(i.q)}</td><td class="tr">${esc([].concat(i.a).join(' – '))}</td><td class="fb"><span class="badge" style="background:${FCOL[i.box||0]}">${i.box?i.box:'neu'}</span> <button class="edit" data-act="editItem" data-l="${esc(l.id)}" data-i="${esc(i.id)}">Ändern</button></td></tr>`).join('')}</tbody></table>`:`<p class="muted">${l.items.length?'Nichts gefunden.':'Diese Liste ist noch leer.'}</p>`}
+ document.getElementById('wl').innerHTML=its.length?`<table class="words"><tbody>${its.map(i=>`<tr><td>${esc(i.q)}</td><td class="tr">${esc([].concat(i.a).join(' – '))}</td><td class="fb"><span class="badge" style="background:${FCOL[i.box||0]}">${i.box?i.box:'neu'}</span> ${GH.ro?`<button class="edit" data-act="editItem" data-l="${esc(l.id)}" data-i="${esc(i.id)}">Ändern</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="muted">${l.items.length?'Nichts gefunden.':'Diese Liste ist noch leer.'}</p>`}
 function editItem(l,it){const verbs=l.kind==='verbs';const isNew=!it;it=it||{q:'',a:verbs?['','','']:''};
  const fl=verbs?[['Present',0],['Simple Past',1],['Past Perfect (had …)',2]]:[[LANG[l.lang],0]];
  const m=modal(`<h2>${isNew?'Wort hinzufügen':'Eintrag ändern'}</h2><form><label class="lbl">Deutsch</label><input name="q" value="${esc(it.q)}">${fl.map(f=>`<label class="lbl">${f[0]}</label><input name="a${f[1]}" lang="${l.lang}" autocapitalize="off" value="${esc(verbs?it.a[f[1]]:it.a)}">`).join('')}
- <p class="muted small">Mehrere richtige Antworten mit / trennen, z. B. fast / quick.</p>
- <div class="actions">${isNew?'':'<button type="button" class="btn ghost" data-x="del" style="color:var(--red)">Löschen</button>'}<button type="button" class="btn ghost" data-x="0">Abbrechen</button><button class="btn primary">Speichern</button></div></form>`);
+ <p class="muted small">Mehrere richtige Antworten mit / trennen, z. B. fast / quick.${RO()?' Die Änderung geht an das Kinderhandy, der Lernstand der Karte bleibt erhalten.':''}</p>
+ <div class="actions">${isNew||RO()?'':'<button type="button" class="btn ghost" data-x="del" style="color:var(--red)">Löschen</button>'}<button type="button" class="btn ghost" data-x="0">Abbrechen</button><button class="btn primary">Speichern</button></div></form>`);
  const f=m.querySelector('form');setTimeout(()=>f.q.focus(),50);
  f.addEventListener('submit',e=>{e.preventDefault();const q=f.q.value.trim();const a=verbs?[0,1,2].map(k=>f['a'+k].value.trim()):f.a0.value.trim();if(!q||(verbs?a.some(x=>!x):!a)){toast('Bitte alle Felder ausfüllen');return}
-  if(isNew)l.items.push(mkItem(q,a));else{it.q=q;it.a=a}save();m.remove();drawWords(l)});
+  if(RO()&&!isNew){const btn=f.querySelector('.btn.primary');btn.disabled=true;parentEdit(l.id,it.id,q,a).then(ok=>{btn.disabled=false;if(!ok)return;m.remove();const nl=S.lists.find(x=>x.id===l.id);if(nl&&route()[0]==='list')drawWords(nl);toast('Geändert – das Kinderhandy übernimmt es beim nächsten Öffnen')});return}
+  if(isNew)l.items.push(mkItem(q,a));else{it.q=q;it.a=a;it.ed=Date.now()}save();m.remove();drawWords(l)});
  m.addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(e.target===m||(b&&b.dataset.x==='0'))m.remove();
   if(b&&b.dataset.x==='del'){m.remove();if(await ask('Eintrag löschen?',`„${it.q}“ wird aus der Liste entfernt.`,'Löschen',true)){l.items=l.items.filter(x=>x!==it);save();drawWords(l)}}})}
 
@@ -529,13 +530,30 @@ async function ghPush(){if(!ghOn()||RO()||!GH.dirty||ghBusy||!navigator.onLine)r
  try{for(let n=0;n<3;n++){const body={message:'Lernstand '+fmtT(Date.now()),content:b64e(JSON.stringify(S))};if(GH.sha)body.sha=GH.sha;
    const r=await ghFetch(ghUrl(GHF),{method:'PUT',body:JSON.stringify(body)});
    if(r.ok){const j=await r.json();GH.sha=j.content&&j.content.sha;GH.dirty=false;GH.last=Date.now();GH.err='';break}
-   if(r.status===409||r.status===422){const remote=await ghGet();if(remote&&valid(remote)&&(remote.updatedAt||0)>(S.updatedAt||0)&&!sess){applyRemote(remote);GH.dirty=false;GH.err='';break}continue}
+   if(r.status===409||r.status===422){const remote=await ghGet();if(remote&&valid(remote))mergeEdits(remote);if(remote&&valid(remote)&&(remote.updatedAt||0)>(S.updatedAt||0)&&!sess){applyRemote(remote);GH.dirty=false;GH.err='';break}continue}
    GH.err=ghErr(r.status);break}
  }catch(e){GH.err=ghErr(e)}
  ghBusy=false;ghSave();updGh()}
+/* Eltern-Handy: nur Wortlaut ändern (Fach/Statistik bleiben), direkt im Lernstand auf GitHub */
+async function parentEdit(lid,iid,q,a){let key=ghWT||GH.wtoken;
+ if(!key){const t=await askSecret('Schreib-Schlüssel eingeben','Zum Ändern von Vokabeln wird ein Schlüssel mit „Contents: Read and write“ für das Daten-Repository gebraucht, z. B. der vom Kinderhandy.');if(!t)return false;if(t.keep){GH.wtoken=t.key;ghSave()}else ghWT=t.key;key=t.key}
+ const h={'Authorization':'Bearer '+key,'Accept':'application/vnd.github+json'};
+ try{for(let n=0;n<3;n++){const r=await fetch(ghUrl(GHF),{cache:'no-store',headers:h});if(!r.ok)throw r.status;const j=await r.json();const st=JSON.parse(b64d(j.content));if(!valid(st))throw'leer';
+   const l=st.lists.find(x=>x.id===lid),it=l&&l.items.find(x=>x.id===iid);if(!it){toast('Diese Vokabel gibt es auf dem Kinderhandy nicht mehr');return false}
+   it.q=q;it.a=a;it.ed=Date.now();
+   const p=await fetch(ghUrl(GHF),{method:'PUT',cache:'no-store',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify({message:'Vokabel geändert (Eltern) '+fmtT(Date.now()),content:b64e(JSON.stringify(st)),sha:j.sha})});
+   if(p.ok){applyRemote(st);GH.last=Date.now();GH.err='';ghSave();return true}
+   if(p.status===401||p.status===403){if(!GH.wtoken||key!==GH.wtoken)ghWT='';throw p.status}
+   if(p.status!==409&&p.status!==422)throw p.status}
+  throw'konflikt'}
+ catch(e){toast(e==='konflikt'?'Gerade nicht möglich – bitte gleich noch einmal versuchen':e==='leer'?'Auf GitHub liegt noch kein Lernstand.':e===403?'Dieser Schlüssel darf nicht schreiben.':ghErr(e));return false}}
+/* Kinder-Handy: Änderungen vom Elternhandy übernehmen, ohne den eigenen Lernstand zu verlieren */
+function mergeEdits(remote){let n=0;for(const rl of remote.lists||[]){const l=S.lists.find(x=>x.id===rl.id);if(!l)continue;
+  for(const ri of rl.items||[]){if(!ri.ed)continue;const it=l.items.find(x=>x.id===ri.id);if(it&&(it.ed||0)<ri.ed){it.q=ri.q;it.a=ri.a;it.ed=ri.ed;n++}}}
+ if(n){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(route()[0]!=='ueben')render()}return n}
 async function ghPull(){if(!ghOn()||!navigator.onLine)return;
  if(RO()){try{const r=await ghGet();GH.err=r&&valid(r)?'':'Auf GitHub liegt noch kein Lernstand.';if(r&&valid(r)&&!sess){applyRemote(r);GH.last=Date.now()}}catch(e){GH.err=ghErr(e)}GH.dirty=false;ghSave();updGh();if(route()[0]==='start')render();return}
- try{const r=await ghGet();GH.err='';
+ try{const r=await ghGet();GH.err='';if(r&&valid(r)&&mergeEdits(r)){GH.dirty=true;toast('Vokabeln vom Elternhandy übernommen')}
   if(r&&valid(r)&&(r.updatedAt||0)>(S.updatedAt||0)&&!sess){applyRemote(r);GH.dirty=false;toast('Lernstand von GitHub geladen')}
   else if(!r||(r.updatedAt||0)<(S.updatedAt||0))GH.dirty=true}
  catch(e){GH.err=ghErr(e)}
@@ -585,7 +603,7 @@ const act={
  rename:async b=>{if(RO())return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);const n=await askText('Liste umbenennen',l.name);if(n){l.name=n;delete l.sample;save();render()}},
  reset:async b=>{if(RO())return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Fortschritt zurücksetzen?','Alle Karten dieser Liste kommen wieder nach vorne.','Zurücksetzen',true)){l.items.forEach(i=>{i.box=0;i.due=0;i.ok=0;i.bad=0});save();render()}},
  delList:async b=>{if(RO())return roMsg();const l=S.lists.find(x=>x.id===b.dataset.id);if(await ask('Liste löschen?',`„${l.name}“ mit ${l.items.length} Einträgen wird gelöscht.`,'Löschen',true)){S.lists=S.lists.filter(x=>x!==l);save();location.hash='start'}},
- editItem:b=>{if(RO())return roMsg();const l=S.lists.find(x=>x.id===b.dataset.l);editItem(l,l.items.find(i=>i.id===b.dataset.i))},
+ editItem:b=>{if(!GH.ro)return;const l=S.lists.find(x=>x.id===b.dataset.l);editItem(l,l.items.find(i=>i.id===b.dataset.i))},
  impSet:b=>{const k=b.dataset.k,v=b.dataset.v;imp[k]=v;if(k==='lang'&&v==='fr')imp.kind='vocab';if(k==='lang'||k==='kind'){if(imp.rows.length&&(imp.kind==='verbs')!==(imp.rows[0].length>=4))imp.rows=[]}imp.status='';importView()},
  impParse:()=>{const t=document.getElementById('impText').value;imp.text=t;const rows=parsePairs(t,impKind()==='verbs');if(!rows.length){setStatus('Keine Paare gefunden. Schreibe z. B.: die Schule = school',true);return}imp.rows=imp.rows.concat(rows);imp.text='';imp.status=rows.length+' Einträge übernommen.';importView()},
  impAdd:b=>{const w=impKind()==='verbs'?4:2;for(let i=0;i<+b.dataset.n;i++)imp.rows.push(Array(w).fill(''));importView();const ins=document.querySelectorAll('.rows input[data-c="0"]');const e=[...ins].find(x=>!x.value);e&&e.focus()},
@@ -644,7 +662,7 @@ checkPacks(true);
 ghPull();
 window.addEventListener('online',()=>{checkPacks(true);ghPush()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();ghPush()}else if(rwMode&&hiddenAt&&Date.now()-hiddenAt>6e5&&!sess){leaveRW().then(render)}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkPacks();if(RO())ghPull()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkPacks();ghPull()}});
 if(!inFrame&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
